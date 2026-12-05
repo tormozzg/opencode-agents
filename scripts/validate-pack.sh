@@ -54,7 +54,11 @@ for path in skills.glob("*/SKILL.md"):
     assert m, f"{path}: missing skill name frontmatter"
     name = m.group(1)
     assert name == path.parent.name, f"{path}: name {name!r} does not match directory"
-    assert re.search(r"(?m)^description:\s*.+$", text), f"{path}: missing description"
+    description = re.search(r"(?m)^description:\s*(.*)$", text)
+    assert description and description.group(1).strip(), f"{path}: missing description"
+    description_value = description.group(1).strip()
+    if ": " in description_value and not description_value.startswith(('"', "'", ">-")):
+        raise AssertionError(f"{path}: description contains ': ' but is not quoted or a folded YAML scalar")
     actual.add(name)
 assert actual == expected, f"skill set mismatch: missing={expected-actual}, extra={actual-expected}"
 
