@@ -1,6 +1,10 @@
 ---
 name: review-code
-description: Practical code review for completed work. Read-only review of a diff or change set: classify the work type, check plan fidelity, correctness, design, complexity, tests, naming, and docs, flag AI slop, and report blockers vs notes. Use when asked to review code, a PR, a branch, or a completed task.
+description: >-
+  Practical code review for completed work. Read-only review of a diff or change set:
+  classify the work type, check plan fidelity, correctness, design, complexity, tests,
+  naming, and docs, flag AI slop, and report blockers vs notes. Use when asked to
+  review code, a PR, a branch, or a completed task.
 ---
 
 # Review Code
