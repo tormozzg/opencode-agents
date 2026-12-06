@@ -1,0 +1,13 @@
+{
+  "_readme": "Installer snippet: merge per-key into the user's ~/.pi/agent/settings.json. Unrelated user keys survive; these keys win on conflict. packages installs pi-subagents@0.90.0, drops all of its bundled prompts (prompts: []) and its council-mode skill (!council-mode). subagents.disableBuiltins: true disables pi-subagents' builtin agents (flip to false to keep them - one-line change).",
+  "packages": [
+    {
+      "source": "npm:pi-subagents@0.90.0",
+      "prompts": [],
+      "skills": []
+    }
+  ],
+  "subagents": {
+    "disableBuiltins": true
+  }
+}
