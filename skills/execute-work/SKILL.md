@@ -9,6 +9,21 @@ description: "Worker discipline for delegated implementation tasks: ownership, p
 
 This skill is the worker agent's operating loop. It composes with the `code-idiom` skill - part of this pack and always installed: load it before writing code (Phase 0 step 2). The YAGNI ladder and the type-driven design rules live THERE and only there; this file does not duplicate them. This file owns the *workflow* around the code.
 
+## Companion and task-specific skills
+
+Load the following task-specific skills only when their activation conditions apply:
+
+- `backend-engineering`: backend behavior, domain logic, services, or handlers.
+- `backend-api-design`: API contract changes. If the contract change also changes server-side behavior, load `backend-engineering` too.
+- `database-engineering`: schema, migration, query, or data-integrity changes.
+- `frontend-engineering`: client-side behavior, UI, routing, state, or data fetching.
+- `performance-optimization`: only when the delegated task explicitly asks to investigate, measure, benchmark, or improve performance. Do not load merely because a possible performance issue is noticed incidentally.
+- `refactor-code`: required before any structural refactoring; follow its behavior-lock and one-transformation-at-a-time protocol.
+- `refactoring`: additional task-scoped guidance for an explicitly delegated or necessary scoped refactor; it supplements, and never replaces or relaxes, `refactor-code`.
+- `technical-documentation`: documentation is an explicit deliverable or is made stale by the implementation.
+- `technical-writing`: authoring or substantively rewriting technical prose. For documentation maintenance without substantive prose drafting, use `technical-documentation`; load both only when the task includes both maintenance and substantive prose work.
+- `git-operations`: before any Git operation beyond read-only inspection.
+
 ---
 
 ## PHASE 0 — PRE-WRITE LANGUAGE GATE (RUN FIRST, EVERY TIME)
@@ -51,7 +66,7 @@ If you cannot state the scenario contract, you do not understand the task yet �
 
 Work in short act-inspect-verify loops so early mistakes surface before later steps build on them:
 
-Work silently: act, verify, inspect — no narration of deliberation, no permission-begging. Never stage, commit, push, or otherwise modify git history - commits belong to the pack's git flow (git-master, after code-reviewer approval); if the task asks for the change to be committed, report commit-readiness and let the lead route it.
+Work silently: act, verify, inspect — no narration of deliberation, no permission-begging. Never stage, commit, push, or otherwise modify git history as part of an implementation assignment. Commits belong to a separate Git task explicitly labeled `COMMIT` that team-lead issues after the independent review and QA gates pass; load `git-operations` before any Git operation beyond read-only inspection. If an implementation task asks for the change to be committed, report commit-readiness and let the lead route it.
 
 1. Make the change (targeted edit over file rewrite when the result is identical).
 2. **Run diagnostics on the changed file** (`lsp_diagnostics` or the language's type checker). Zero new errors and zero new warnings on changed files before moving on. A warning you cannot fix within scope (e.g. a third-party deprecation) becomes a named follow-up in your report — never silently left.
@@ -75,28 +90,28 @@ For every file you created or modified, measure pure LOC (non-blank, non-comment
 awk "!/^[[:space:]]*\$/ && !/^[[:space:]]*(\/\/|#|--|;|\/\*|\*|<!--|\"\"\"|''')/" <file> | wc -l
 ```
 
-| Pure LOC | Verdict | Required action |
+| Pure LOC | Signal | Suggested response |
 |---|---|---|
-| ≤ 200 | Healthy | continue |
-| 200–250 | Warning band | State it; propose a split if the next edit adds lines. |
-| > 250 | DEFECT | Refactor before adding lines (rare exceptions: pure data tables and generated code, where line count does not reflect complexity). |
+| ≤ 200 | No size signal | Continue the review; this does not establish good structure by itself. |
+| 200–250 | Review prompt | Inspect cohesion, change frequency, dependencies, and readability; split only if there is a demonstrated design benefit. |
+| > 250 | Strong review prompt | Inspect for multiple responsibilities or avoidable complexity. This is not, by itself, a defect or authorization to refactor. |
 
-The counter is a heuristic: line-based comment stripping cannot parse multiline syntax exactly, so when a file measures inside or near a band edge (200–250), re-measure with the language's comment-aware count before declaring a warning or DEFECT verdict.
+LOC is a rough diagnostic signal, not a quality threshold. Line-based comment stripping cannot parse multiline syntax exactly; near a band edge, use a language-aware count if the number matters. Do not expand scope or perform a structural refactor solely to meet a line-count target. Refactor only when the code shows a concrete maintainability or correctness problem, the change is within the delegated scope, and behavior can be verified.
 
 ### Step 2 — the 11-point architectural self-review
 
-Run this review internally, then report it compactly before you declare done: either "11-point review: all pass", or — for every failed point — the point number and the fix applied. The discipline itself is unchanged; only the report format is compact:
+Run this review internally, then report it compactly before you declare done: either "11-point review: all applicable points pass", or — for every failed point — the point number and the fix applied. Apply each check only when relevant to the language, code, and change under review; do not perform a mechanical rewrite merely to satisfy a checklist item. The discipline itself is unchanged; only the report format is compact:
 
-1. **Single responsibility?** Can I name what this file owns in one short noun phrase? If the answer needs "and", split.
+1. **Responsibility and cohesion?** Can I describe the file's primary responsibility, and do its contents change together for coherent reasons? Multiple concerns or an "and" in the description are prompts to inspect coupling and cohesion, not automatic reasons to split. Split only when a real boundary improves comprehension, change isolation, or reuse without creating needless indirection.
 2. **Boundary purity?** Did I parse untrusted input into a typed value at the boundary, or pass `dict[str, Any]` / `unknown` past it? Fix if so.
-3. **Variant discrimination?** Any `if`/`elif`/`else` (or non-exhaustive `switch`/`match`) discriminating on a tagged type? Rewrite as exhaustive match.
+3. **Variant discrimination?** Where the language and code use tagged variants, are branches exhaustive? Fix non-exhaustive handling; do not rewrite unrelated conditionals.
 4. **Escape hatches?** Any `Any`, `# type: ignore`, `unwrap`/`expect` outside tests, numeric `as`, `!`, `@ts-ignore`, `@ts-expect-error`, unjustified `#[allow]`? Fix the type or document why.
 5. **Defensive layer?** Any null check, try/except, or isinstance guarding a value the type system already proves? Delete it.
-6. **Helpers for one-off?** Any function/class introduced for a single caller that will never get a second? Inline it.
+6. **One-off helpers?** Does a helper used by one caller add indirection without clarifying a meaningful operation, boundary, or test seam? Consider inlining it when that makes the code simpler; retain it when the abstraction improves naming, cohesion, isolation, or readability. Do not inline mechanically based only on caller count.
 7. **Tests?** Does every test added or reshaped protect an observable behavior, have a credible regression that fails it, not duplicate existing coverage, and avoid production seams no caller needs? Can it fail, deterministically?
-8. **Parameter bloat?** Any function with more than 3 parameters — or smuggling them through a dict/kwargs/`...args`/throwaway options object? Group into a typed value object.
+8. **Parameter bloat?** Does a function's parameter list create real complexity or repeated coupling? Consider a typed value object when it improves the design; do not introduce one solely to meet a numeric threshold.
 9. **Redundant verification?** Did I delete/remove/clear and then re-query to "confirm", or setter-then-getter to "verify"? Delete the verification — the operation's contract IS the proof.
-10. **Negative naming?** Any name by absence (`isNotValid`, `noErrors`, `DisableX`) where a positive form (`isValid`, `isClean`, `EnableX`) works? Rename and invert the branch.
+10. **Negative naming?** Do names such as `isNotValid`, `noErrors`, or `DisableX` make the condition or control flow harder to understand than a positive alternative? Rename and invert the branch when the positive form is clearer and preserves the intended semantics; do not rename mechanically.
 11. **Logging?** If I touched log lines or error boundaries: does it follow the project's existing practice (including its absence), leveled by consumer, placed at decision points, stable messages with data in fields?
 
 **If any answer fails, fix it before declaring done.** This loop is the difference between "the code compiles" and "the code is correct."
@@ -116,7 +131,7 @@ Tests and builds prove the internals; the user experiences the real surface. Bef
 - Verify the behavior you changed **and** the adjacent behavior your change could have disturbed.
 - For UI work: where theming applies, check both light and dark; where layout is responsive, check a narrow and a wide viewport.
 - Capture the evidence (command output, screenshot, response body) — "it should work" is not evidence.
-- Report the proof inline in the final report — quote the command output, screenshot description or path as reported, response body; write NO evidence files: evidence files belong to `explore` (citable findings) and `qa-inspector` (gate verdicts), not to the worker.
+- Report the proof inline in the final report — quote the command output, screenshot description or path as reported, response body; write NO evidence files: evidence files belong to `explore` (citable findings) and `security-reviewer` / `qa-inspector` (gate verdicts), not to the worker.
 
 ---
 

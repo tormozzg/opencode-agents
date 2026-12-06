@@ -1,248 +1,131 @@
 # OpenCode Subagents Pack
 
-A small, self-contained pack for OpenCode that adds ten focused agents and their
-matching skills (thirteen in total - ten agent skills plus three extra skills). The pack only registers agents and skills; it does not modify
-any other plugins, and it never auto-runs plans. Every plan and every code change stays
-under your explicit control.
+A self-contained pack for [OpenCode](https://opencode.ai) that adds ten
+focused agents and 22 skills. The pack only registers agents and skills — it
+does not modify anything else in your config, and nothing auto-runs. Every
+plan and every code change stays under your explicit control.
 
-## What's inside
+Requires OpenCode **1.19.x** (the V1 configuration and Task tool — not
+OpenCode 2.x syntax). See `OPENCODE_1_19_COMPATIBILITY.md` for the exact
+contract.
 
-### Agents
+## How the pack is used
 
-| Agent | Description | Variant |
-|-------|-------------|---------|
-| `plan` | "Plan: the pack's planner - turns a request into ONE brief, decision-complete work plan: bounded size, dependency-annotated task rows, resolved defaults recorded in the plan, acceptance criteria the executor can run. Explores before asking, delegates research to explore only - never dispatches worker, never implements, never starts execution. Runs a mandatory plan-reviewer audit of the written plan before handoff. Use for planning, designing, or breaking down work." | high |
-| `team-lead` | "Team Lead: orchestrates execution of a plan or direct task by delegating everything. Loads the lead-work skill first, routes unclear topics to explore and ready work to worker, verifies every claim, runs a mandatory @code-reviewer review and @qa-inspector QA run before any commit, never writes code. Use for running a plan, coordinating waves, or driving work to completion." | high |
-| `discuss` | "Discuss: a discussion partner that debates code and improvement proposals - grounds the dialogue in facts via @explore and @code-reviewer, critiques constructively, and hands converged outcomes to plan or team-lead. Never edits project files, never builds plans. Use for talking through designs, weighing alternatives, or pressure-testing an idea before planning." | high |
-| `worker` | "Worker: implements delegated tasks silently and verifies before declaring done. Loads the execute-work discipline first, then writes code, runs diagnostics/build/tests, and reports with evidence. Use for any delegated implementation work." | low |
-| `explore` | "Explore: investigates a topic across code, docs, and the web with an evidence-demander stance. Cites every claim, returns numbered concise findings. Use for research, fact-finding, or grounding decisions." | low |
-| `plan-reviewer` | "Plan reviewer: reviews draft work plans for executability and valid references. Loads the review-plan skill first, performs Momus + Metis review, returns blockers and notes. Never rewrites plans - returns blockers instead, even on request." | high |
-| `code-reviewer` | "Code reviewer: reviews diffs and completed changes for correctness, quality, and plan fidelity. Loads the review-code skill first, classifies the work type, checks blockers vs notes, returns comments or approval. Never fixes code itself." | low |
-| `qa-inspector` | "QA inspector: executes the plan's QA scenarios after code-reviewer approval, runs each scenario's commands for real, saves evidence under .opencode/evidence/<plan-name-or-task-slug>/, and returns per-scenario PASS/FAIL with an ALL PASS / N FAILED summary. Read-only to product code. Never fixes code itself. Use for 'run QA', 'QA gate', or 'прогонить QA-сценарии' requests before a commit." | low |
-| `git-master` | "Git Master: handles atomic commits, rebase/squash/fixup (history rewrite), and history search (blame, bisect, log -S, reflog). Loads the git-master skill first, commits atomically in the pack's fixed commit message format, with the message language detected from history, and protects shared history. Use for 'commit', 'rebase', 'squash', 'who wrote', 'when was X added', 'find the commit that'." | low |
-| `architect` | "Architect: designs the architecture for complex work - a new feature spanning multiple components, a whole project from zero, or server/infrastructure changes. Consulted by the plan agent; analyzes constraints and non-functional requirements, weighs alternatives with trade-offs, records key decisions, risks, and rollout/operations considerations, and writes ONE architecture evidence file under .opencode/evidence/. Read-only to product code: never writes code, never writes plan task rows. Use for 'design the architecture', 'спроектируй архитектуру', or when the planner hands off a complex design." | high |
+Three flows, all started by you:
 
-### Skills
+1. **A complex task.** Select `planner` and describe the goal. It researches
+   via `explore`, consults `architect` for complex designs, and writes ONE
+   decision-complete plan to `.opencode/plans/<name>.md` in your project.
+   Every plan gets a mandatory `plan-reviewer` audit before handoff. Then
+   **you** switch to `team-lead`, which runs the plan by delegating to
+   `worker` and verifying every claim.
+2. **A small fix.** Select `team-lead` directly — no plan needed. It
+   delegates the work to `worker` and gates every frozen candidate with ONE
+   `code-reviewer` review and ONE `qa-inspector` run. The QA run is skipped
+   only for candidates with no behavior change (docs, comments, formatting,
+   typos); the code review remains the gate. A commit happens only when you ask, as a separate `worker` Git
+   task — never automatically.
+3. **Thinking.** Select `discuss` to talk through a design or pressure-test
+   an idea (it grounds the debate via `@explore` and `@code-reviewer` and
+   never edits files), then hand the outcome to `planner`.
 
-Each agent loads one skill on startup (the last three have no agent of their
-own - `worker` loads them contextually during implementation):
+`security-reviewer` runs strictly on demand: select it directly, or ask
+`team-lead` to dispatch it — team-lead never dispatches it on its own
+initiative. Inside a team-lead flow its verdict gates the commit:
+Critical/High findings block it, Medium findings need a fix or your explicit
+risk acceptance.
 
-- `plan-work` (plan)
-- `lead-work` (team-lead)
-- `discuss-work` (discuss)
-- `research-topic` (explore)
-- `execute-work` (worker)
-- `review-plan` (plan-reviewer)
-- `review-code` (code-reviewer)
-- `qa-inspect` (qa-inspector)
-- `git-master` (git-master)
-- `architect-work` (architect)
-- `code-idiom` (worker, contextually) — coding discipline: types, boundaries,
-  YAGNI, error handling, naming, and doc comments when the name cannot carry
-  intent
-- `refactor-code` (worker, contextually)
-- `slop-cleanup` (worker, contextually)
+## Agents
 
-The skill files live in `skills/`, the agent definitions in `agents/`, and the
-registration snippet in `opencode.jsonc.snippet` (top-level `agent` key, plus
-`skills.paths` entries).
+| Agent | Mode | Variant | Description (exact frontmatter text) |
+|---|---|---|---|
+| `planner` | primary | high | "Planner: the pack's planner - turns a request into ONE brief, decision-complete work plan: bounded size, dependency-annotated task rows, resolved defaults recorded in the plan, acceptance criteria the executor can run. Explores before asking, delegates research to explore only, consults architect for complex designs, never dispatches worker, never implements, never starts execution. Runs a mandatory plan-reviewer audit of the written plan before handoff. Use for planning, designing, or breaking down work." |
+| `team-lead` | primary | high | "Team Lead: orchestrates execution of a plan or direct task by delegating everything. Loads the lead-work skill first, routes unclear topics to explore and ready work to worker, verifies every claim, runs a mandatory @code-reviewer review and @qa-inspector QA run once per candidate before any commit, never writes code. Use for running a plan, coordinating waves, or driving work to completion." |
+| `discuss` | all | high | "Discuss: a discussion partner that debates code and improvement proposals - grounds the dialogue in facts via @explore and @code-reviewer, critiques constructively, and hands converged outcomes to planner or team-lead. Never edits project files, never builds plans. Use for talking through designs, weighing alternatives, or pressure-testing an idea before planning." |
+| `security-reviewer` | all | low | "Security reviewer: independent, on-demand security review of a change, branch, or module - threat modeling and evidence-backed findings by severity, never fixes code and never accepts risk. Runs only when the user asks: select it directly, or ask team-lead to dispatch it before a commit. Loads the security-review skill first." |
+| `explore` | subagent | low | "Explore: investigates a topic across code, docs, and the web with an evidence-first stance. Cites every claim, returns numbered concise findings. Use for research, fact-finding, or grounding decisions." |
+| `worker` | subagent | low | "Worker: implements delegated tasks, owns the pack's Git operations, and verifies before declaring done. Loads the execute-work discipline first, then writes code, runs diagnostics/build/tests, and reports with evidence; loads git-operations before any Git operation (commits in a separate COMMIT task, rebase/squash, history search, worktree lifecycle). Use for any delegated implementation or Git work." |
+| `architect` | subagent | high | "Architect: designs the architecture for complex work - a new feature spanning multiple components, a whole project from zero, or server/infrastructure changes. Consulted by the planner; analyzes constraints and non-functional requirements, weighs alternatives with trade-offs, records key decisions, risks, and rollout/operations considerations, and writes ONE architecture evidence file under .opencode/evidence/. Read-only to product code: never writes code, never writes plan task rows. Use for 'design the architecture', 'спроектируй архитектуру', or when the planner hands off a complex design." |
+| `plan-reviewer` | subagent | high | "Plan reviewer: reviews draft work plans for executability and valid references. Loads the review-plan skill first, performs Momus + Metis review, returns blockers and notes. Never rewrites plans - returns blockers instead, even on request." |
+| `code-reviewer` | subagent | low | "Code reviewer: reviews diffs and completed changes for correctness, quality, and plan fidelity. Loads the review-code skill first, classifies the work type, checks blockers vs notes, returns comments or approval. Never fixes code itself." |
+| `qa-inspector` | subagent | low | "QA inspector: executes the plan's QA scenarios after code-reviewer approval, runs each scenario's commands for real, saves evidence under .opencode/evidence/<plan-name-or-task-slug>/, and returns per-scenario PASS/FAIL with an ALL PASS / N FAILED summary. Read-only to product code. Never fixes code itself. Use for 'run QA', 'QA gate', or 'прогонить QA-сценарии' requests before a commit." |
 
-### How agents and skills are structured
+Select a primary or `mode: all` agent as the active agent before typing your
+message; subagents are spawned by the primaries, or invoked directly with
+`@worker`, `@explore`, and so on.
 
-Each agent definition is intentionally short: it holds the agent's identity
-(a couple of sentences) and one hard rule — load your discipline skill first
-and follow it for the whole turn. The full operating discipline (gates,
-routing rules, templates, checklists, verification bars) lives in the paired
-skill file, and only there — instructions are never duplicated between an
-agent file and its skill, so every rule is edited in exactly one place.
+## Skills
+
+Each agent loads one paired skill on first action; the rest are loaded on
+demand by the worker:
+
+- Paired (10): `plan-work` (planner), `lead-work` (team-lead),
+  `discuss-work` (discuss), `security-review` (security-reviewer),
+  `research-topic` (explore), `execute-work` (worker), `architect-work`
+  (architect), `review-plan` (plan-reviewer), `review-code` (code-reviewer),
+  `qa-inspect` (qa-inspector).
+- Worker's second skill: `git-operations` — loaded before any Git operation.
+- Companion (11), loaded on demand per the activation list in `execute-work`:
+  `code-idiom`, `refactor-code`, `refactoring`, `slop-cleanup`,
+  `backend-engineering`, `backend-api-design`, `database-engineering`,
+  `frontend-engineering`, `performance-optimization`,
+  `technical-documentation`, `technical-writing`.
 
 ## Install
-
-One command:
 
 ```bash
 ./install.sh --yes
 ```
 
-Drop `--yes` if you want the interactive confirmation prompt instead.
-
-You can also pin a per-agent model at install time with `--model <agent>=<model>`
-(repeat the flag once per agent):
-
-```bash
-./install.sh --yes --model plan=anthropic/claude-3-5-sonnet --model team-lead=openai/gpt-4o
-```
-
-This writes a `"model"` property into each named agent's entry in the merged
-config, equivalent to editing the file by hand (see
-[Assigning a model to an agent](#assigning-a-model-to-an-agent)). The agent
-name must be one of the pack's 10 agents (`plan`, `worker`, `explore`,
-`team-lead`, `discuss`, `plan-reviewer`, `code-reviewer`, `qa-inspector`, `git-master`, `architect`), and the model
-string must be non-empty with no whitespace; anything else is rejected with an
-error before anything is installed. Omitting `--model` changes nothing.
-
-You can also set the global default model — the top-level `"model"` key in
-the merged config — with `--default-model <model>` (repeat the flag to
-change it; the last value wins):
-
-```bash
-./install.sh --yes --default-model openai/gpt-4o
-```
-
-When the flag is given, the merged config's top-level `"model"` is set to
-that value (overwriting any existing one); when it is omitted, the
-top-level `"model"` is never touched. The value must be non-empty with no
-whitespace; anything else is rejected with an error before anything is
-installed.
-
-By default everything is installed into the active user's
-`~/.config/opencode`. To target a different OpenCode config directory instead
-— for example a sandbox user's config — pass `--config-dir <path>`:
-
-```bash
-./install.sh --yes --config-dir /path/to/sandbox/home/.config/opencode
-```
-
-A leading `~` in the path is expanded to your `$HOME`, so
-`--config-dir '~/somewhere/.config/opencode'` also works. All install
-targets follow the flag: `<path>/agents/`, `<path>/skills/`, and
-`<path>/opencode.jsonc` (or an existing `opencode.json`). The value must be
-non-empty; a missing or empty value is rejected with a usage error (exit 2)
-before anything is installed.
+Drop `--yes` for the interactive confirmation prompt. Everything installs
+into `~/.config/opencode` by default; pass `--config-dir <path>` (also
+`--config-dir=<path>`; a leading `~` expands to `$HOME`) to target another
+config directory. The uninstaller accepts the same flags.
 
 What the installer does:
 
-- Copies the 10 agent files to `<config-dir>/agents/`.
-- Copies the 13 skill directories to `<config-dir>/skills/`.
-- Merges `opencode.jsonc.snippet` into `<config-dir>/opencode.jsonc` or
-  `<config-dir>/opencode.json`, whichever already exists (`.jsonc` is
-  preferred when both exist; `.jsonc` is created when neither does).
+- Copies the 10 agent files to `<config-dir>/agents/` and the 22 skill
+  directories to `<config-dir>/skills/` (transactionally: collision-checked,
+  staged, backed up, and rolled back completely on any failure).
+- Merges `opencode.jsonc.snippet` into `<config-dir>/opencode.jsonc` (or an
+  existing `opencode.json`; `.jsonc` is preferred and created when neither
+  exists), backing up the previous file to `<file>.backup-<timestamp>`
+  first. The merge preserves your unrelated config keys and any per-agent
+  properties you set by hand (such as `"model"`); the pack's `skills.paths`
+  entries are added without duplicating yours.
+- Restarts: OpenCode reads its config at startup — restart OpenCode after
+  installing.
 
-Here `<config-dir>` is `~/.config/opencode` by default, or the path given
-with `--config-dir`.
+## Coming from Foundation AI
 
-- **Backs up each existing config file first**, to `<file>.backup-<timestamp>`,
-  before writing anything (if both `opencode.jsonc` and `opencode.json` exist,
-  both are backed up).
+Preferred: check out the old Foundation AI branch and run **its own**
+uninstaller against your config directory — it knows exactly what it
+installed.
 
-Safety notes: the script refuses to run if `HOME` is unset **and** no
-`--config-dir` was given (a `--config-dir` value with a leading `~` still
-needs `HOME` to expand), aborts rather than corrupting an unparseable config,
-and never deletes the pack's own source files.
-Because the merge uses a plain JSON writer, any JSONC comments in your existing
-config are lost when the merge runs (the backup keeps the original).
+Fallback (no old state available):
 
-## How to invoke each agent
-
-Three agents in this pack are **primary**: `plan`, `team-lead` and `discuss`. You
-select one as the active agent before typing your message. `discuss` is
-additionally spawnable by other agents (mode `all` — e.g. team-lead consulting
-it via task()); the other two cannot be spawned. `plan` is primary by OpenCode's
-built-in default: its agent
-file carries no `mode` field — OpenCode's built-in plan mode grants its
-primary status. The pack does not override OpenCode's built-in `build` agent —
-that agent stays standard, and the pack's orchestrator is `team-lead`. The
-remaining eight are subagents - you invoke them by naming
-them in your prompt:
-
-- `@explore` — "How does the auth flow work in this repo?"
-- `@worker` — "Implement step 3 of the plan."
-- `@discuss` — "Which of these designs should we take to planning?"
-- `@plan-reviewer` — "Review the plan at ~/.opencode/plan/my-feature.md for blockers."
-- `@code-reviewer` — "Review the diff for this branch."
-- `@qa-inspector` — "Run the QA scenarios from the plan before we commit."
-- `@git-master` — "Commit the current changes atomically."
-- `@architect` — "Design the architecture for the new notification subsystem."
-
-You can also select any of these as the active agent before typing your
-message.
-
-`plan`, `team-lead` and `discuss` are primary agents: select one as
-the active agent first, then give it the work directly, e.g. "Plan a rate limit
-for /login." (plan) or "Execute the plan at ~/.opencode/plan/my-feature.md."
-(team-lead). When the topic is not yet a task — say, weighing two approaches for a
-migration — pick `discuss` and debate it: "Which of these designs should we
-take to planning?" (team-lead can also spawn `discuss` as a subagent for the
-same debate via task().) `plan` turns the request into a decision-complete plan and
-hands off to implementation; `team-lead` orchestrates by delegating to the `explore`
-and `worker` subagents. `plan` and `team-lead` cannot be spawned by other agents. `plan`'s
-primary status comes from OpenCode's built-in plan mode by default, so its
-agent file has no `mode` field.
-
-## Example workflow
-
-A typical chain for a medium-sized change (optionally preceded by a `discuss`
-session that debates the approach and converges on a design before planning):
-
-1. `plan` writes a decision-complete plan and runs the mandatory `plan-reviewer` audit before handoff. For complex work (a new subsystem or feature with many moving parts, a project from zero, or server/infrastructure changes) `plan` first consults `architect`, and the plan references the architecture doc `architect` wrote under `.opencode/evidence/`.
-2. `plan-reviewer` audits the plan and returns blockers or approval; `plan` resolves every blocker before handoff, and re-runs the audit after every plan revision - approval binds to the reviewed version.
-3. `team-lead` picks up the approved plan and coordinates the waves; each run's implementation happens in a git worktree under `.worktrees/<name>` (branch `wt/<name>`), merged back into main by `git-master` on completion — see `team-lead`'s skill (`skills/lead-work/SKILL.md`) for the isolation rules.
-4. `explore` answers the open questions the plan flagged.
-5. `worker` implements the delegated steps and verifies each one.
-6. `code-reviewer` checks the resulting diff for correctness and plan fidelity.
-7. `qa-inspector` runs the plan's QA scenarios for real, saves one evidence file per run, and reports PASS/FAIL; on FAIL, `worker` fixes and the cycle repeats before commit; a FAIL caused by a plan defect goes back to `plan` instead — `plan` revises and re-audits, and the cycle resumes from the revised plan.
-8. `git-master` commits the work atomically using the pack's fixed commit message template — see git-master's skill (`skills/git-master/SKILL.md`) for its definition.
-
-In short: `plan` → (`architect` for complex work) → `plan-reviewer` → `team-lead` → `explore` →
-`worker` → `code-reviewer` → `qa-inspector` → `git-master`.
-A QA FAIL caused by a plan defect loops back from `team-lead` to `plan` for revision and re-audit before execution resumes.
-
-## Assigning a model to an agent
-
-Every agent in this pack inherits the global default model (the top-level
-`"model"` key in your OpenCode config) unless you override it. The quickest
-way to set the global default is the installer's `--default-model` flag, and
-the quickest way to pin a per-agent model is its `--model` flag (see
-[Install](#install)); to pin one agent to a specific model by hand, edit
-`~/.config/opencode/opencode.jsonc` after
-installing and add a `"model"` property to that agent's entry under the
-top-level `"agent"` key. For example, to make `plan` use a different
-model than the rest (the `description` in this example is abridged, not a
-verbatim quote of the agent's description):
-
-```jsonc
-{
-  "$schema": "https://opencode.ai/config.json",
-  "model": "openai/gpt-4o",
-  "agent": {
-    "plan": {
-      "description": "Plan: the pack's planner - turns a request into ONE decision-complete work plan. ...",
-      "skill": "plan-work",
-      "model": "anthropic/claude-3-5-sonnet"
-    }
-    // ... other agents unchanged
-  }
-}
+```bash
+./uninstall.sh --purge-foundation-ai --yes
 ```
 
-Here `plan` gets `anthropic/claude-3-5-sonnet` while every other agent
-keeps the global default. Any valid OpenCode model string works, such as
-`openai/gpt-4o` or `anthropic/claude-3-5-sonnet`; pick one your OpenCode
-installation actually supports (the full list lives in OpenCode's config
-schema at `https://opencode.ai/config.json`).
+This removes, by exact name only: the old pack's agent files and their
+`agent.<name>` config entries; its three Foundation-only skill directories
+(`plan-validation`, `project-management`, `security-advisory`) and their
+`skills.paths` entries; the `foundation-ai/` directory's `.md` reference
+files and `opencode.jsonc.fragment` (those two directories are removed only
+if now empty); and `default_agent` when it names an old-pack agent. It
+leaves alone: the old `.foundation-ai-state/` backup directory, `*.bak` and
+backup files, shared-name skill directories such as `lead-work`, the
+`subagent_depth` key, and everything else you own. Removed items and the pre-edit
+config are backed up under `.opencode-subagents-state/purge-<timestamp>/`,
+and a mid-purge failure rolls everything back.
 
-OpenCode reads its config once at startup, so quit and restart OpenCode
-after saving the file. The running session will keep using the old model
-until then.
+## Coming from the earlier main pack
 
-## Project artifacts
-
-When the pack's agents run in your project, they write their working artifacts
-in two places — partly in the project root's `.opencode/` (not in the global
-config directory), and partly in OpenCode's global Plan directory:
-
-- Plan artifacts (the final plan and the durable draft) are written by `plan` into OpenCode's built-in Plan directory (`~/.opencode/plan`) — the built-in Plan mode restricts the plan agent's writes to that directory.
-- `.opencode/notepads/` — per-plan learnings, issues, and decisions recorded during execution
-- `.opencode/evidence/<plan-name-or-task-slug>/` — design and verification evidence saved by `explore`, `architect`, and `qa-inspector` (one file per run: citable findings, architecture docs, and gate verdicts); `discuss` saves discussion ledgers under `.opencode/evidence/discuss/`; `worker` quotes its proof inline in the final report
-- `.opencode/tmp/` — temporary/scratch verification files (throwaway repro scripts, one-off test scripts, temp fixtures) created by `worker` and `qa-inspector`; anything temporary created outside `.opencode/` is removed before the work is declared done
-
-Notepads and evidence always live in the MAIN checkout's `.opencode/`, even
-while `team-lead` runs the implementation in a git worktree — dispatch prompts
-reference them by absolute paths into the main checkout.
-
-The agents and skills themselves still install globally to `~/.config/opencode/`;
-run-time artifacts live in the project (`.opencode/`) and in OpenCode's global
-Plan directory.
+Just install — the names you know are still there, with two changes:
+`git-master` is replaced by `worker` + `git-operations` (the worker now owns
+Git operations), and `plan` is renamed to `planner`. Any per-agent or
+top-level `"model"` keys you set by hand in your config survive the merge.
 
 ## Uninstall
 
@@ -250,23 +133,36 @@ Plan directory.
 ./uninstall.sh --yes
 ```
 
-To roll back an install that targeted an alternative config directory, pass
-the same `--config-dir <path>` (a leading `~` expands to `$HOME`; a missing
-or empty value is rejected with a usage error, exit 2):
+Add the same `--config-dir <path>` if you installed to an alternative
+directory. The uninstaller is the exact inverse of the installer: it removes
+only the manifest-listed agent files and skill directories (restoring any
+previously existing originals from the recorded backup), preserves your
+locally edited copies under `.opencode-subagents-state/uninstalled-current/`,
+and surgically removes only the pack's config entries — a user-modified
+agent entry is kept and reported, and foreign `skills.paths` entries stay.
+
+## Development
+
+Verify from the repository root:
 
 ```bash
-./uninstall.sh --yes --config-dir /path/to/sandbox/home/.config/opencode
+bash -n install.sh uninstall.sh
+python3 -m json.tool opencode.jsonc.snippet
+bash scripts/validate-pack.sh      # needs python3 with PyYAML, and git
+bash scripts/test-install.sh       # installer/uninstaller lifecycle and safety tests
 ```
 
-The uninstaller is the exact inverse of the installer:
+CI (`.github/workflows/pack-validation.yml`) runs the validator and installer
+tests on Ubuntu and macOS, plus a pinned OpenCode 1.19.0 CLI smoke test
+(download, install, agent discovery, resolved-config checks — CI-only; it
+needs the GitHub runner). Repo conventions, the permission model, and the
+roster consistency invariant are documented in `AGENTS.md`.
 
-- Restores the most recent `opencode.jsonc.backup-*` over
-  `<config-dir>/opencode.jsonc` and the most recent
-  `opencode.json.backup-*` over `<config-dir>/opencode.json`
-  (whenever such backups exist).
-- Removes only the pack's own 10 agent files and 13 skill directories, by
-  exact name. Nothing else in those folders is touched, and the source pack
-  files in this directory are never removed.
+## Changes vs the upstream snapshot
 
-It also supports interactive confirmation if you omit `--yes`, and it fails
-cleanly if `HOME` is unset and no `--config-dir` was given.
+The active pack is derived from the upstream tree preserved under
+`source-snapshot/` (inventory: `SOURCE_MANIFEST.md`). Skills were kept
+verbatim where possible, adapted where the roster changed, and extended with
+new task-scoped disciplines; agents gained explicit frontmatter permission
+blocks and the installer/uninstaller were hardened. The per-file breakdown —
+unchanged / adapted / new, with what changed — is in `SOURCE_AUDIT.md`.

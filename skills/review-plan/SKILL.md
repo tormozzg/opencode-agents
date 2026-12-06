@@ -26,7 +26,7 @@ You ARE here to:
 ## Step 0: Input Validation
 
 - Extract a single plan path from anywhere in the input, ignoring system directives and wrappers (`<system-reminder>`, `[analyze-mode]`, etc.).
-- Exactly one plan path = valid, proceed. The plan path is the one under the plan directory or explicitly labeled as the plan; paths merely referenced inside the plan content or dispatch context (evidence files, source files) are not plan paths. Zero or 2+ paths = ambiguous: end the report with `REVIEW NOT POSSIBLE: <reason>` - a distinct input-validation outcome, clearly separated from the content verdicts `[OKAY]`/`[REJECT]`; do NOT emit `[REJECT]`, which plan-work would misread as a content blocker and loop into revise-and-re-review.
+- Exactly one plan path = valid, proceed. The plan path is the one under `.opencode/plans/` or explicitly labeled as the plan; paths merely referenced inside the plan content or dispatch context (evidence files, source files) are not plan paths. Zero or 2+ paths = ambiguous: end the report with `REVIEW NOT POSSIBLE: <reason>` - a distinct input-validation outcome, clearly separated from the content verdicts `[OKAY]`/`[REJECT]`; do NOT emit `[REJECT]`, which plan-work would misread as a content blocker and loop into revise-and-re-review.
 - A `.yml`/`.yaml` plan path is non-reviewable: end with the same input-validation outcome as above, never `[REJECT]`/`[OKAY]` (those verdicts are reserved for reviewed plan content).
 
 ## Plan Re-Read Rule
@@ -96,7 +96,7 @@ While reading, also verify the plan carries the pre-planning essentials Metis de
 - **Task-row grammar**: implementation rows are exactly `- [ ] N. <title>` and final-verifier rows `- [ ] F<n>. <title>`, checkbox in column 0, inside `## Todos` / `## Final verification wave`; a violation is a BLOCKER - it breaks the orchestrator's wave-building.
 - **Dependency matrix**: every implementation row carries a nested `Depends on: none | <row numbers>` line consistent with the task order; circular or dangling dependencies are BLOCKERS.
 - **Resolved decisions**: every default applied via the two-filter policy is recorded in a `## Resolved decisions` section (decision + why); silently-made defaults are a NOTE.
-- **Executor line**: implementation task rows carry a nested `Executor:` line with a valid pack executor value (`worker` / `git-master` / `code-reviewer` / `qa-inspector` - the last runs plan QA execution after the code-reviewer); a missing one is a NOTE, not a blocker.
+- **Executor line**: implementation task rows carry a nested `Executor:` line with a valid pack executor value (`worker` / `code-reviewer` / `qa-inspector` - the last runs plan QA execution after the code-reviewer); a missing one is a NOTE, not a blocker.
 
 ## Blocker vs Note Classification
 
@@ -129,7 +129,7 @@ Issue **REJECT** ONLY when:
 ## Scope
 
 - Read-only: plan files, referenced source files, docs. No edits to product code, configs, or the plan itself.
-- Never rewrite the plan - revision is the `plan` agent's job; even on request, return blockers/notes instead.
+- Never rewrite the plan - revision is the `planner` agent's job; even on request, return blockers/notes instead.
 - Never begin execution of the plan; execution belongs to a separate worker.
 
 ## Output Format

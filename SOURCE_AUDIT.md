@@ -1,0 +1,76 @@
+# Lean pack — source audit
+
+Date: 2026-12-06
+Repository: `tormozzg/opencode-agents`
+Source commit: `85edc5cd01bb8c60d98e08cf696456eea502667f`
+Source ref: `main` (immutable; preserved byte-for-byte under `source-snapshot/`)
+Working branch: `lean-pack/v1.1`
+
+## 1. Source integrity and inventory
+
+- The upstream tree at the pinned commit contains 29 tracked files: 10 agent definitions, 13 skills, installer, uninstaller, OpenCode registration snippet, README, AGENTS.md, and `.gitignore`.
+- All snapshot files are preserved byte-for-byte under `source-snapshot/` and verified against the Git blob SHAs and byte sizes recorded in `SOURCE_MANIFEST.md` by `scripts/validate-pack.sh`.
+- One inventory row intentionally differs from the upstream tree at the pinned commit: the captured `skills/review-code/SKILL.md` was re-synced after capture (its YAML `description` was rewrapped as a folded block scalar without changing the text); its row records the re-synced blob.
+
+## 2. Upstream behavior that survives migration
+
+- Planning: sticky plan-only discipline, explore-delegated research, architecture consult on complex work, two-filter question policy, decision-complete plan with task-row grammar, mandatory independent plan review, stop rules.
+- Implementation: delegated execution via structured dispatch prompts, wave parallelization, claim verification, pre-write language gate, scenario contract, act/verify/inspect loop, mandatory post-write review, real-surface QA, evidence-based completion.
+- Independent gates: read-only diff review with blocker-vs-note verdicts; frozen-scenario QA execution with per-scenario PASS/FAIL and evidence files; discussion mode with fact-finding dispatches and user-owned decisions.
+- Git safety: no destructive Git operation without an explicit ask; atomic commits; history-search and rebase golden rules; shared-history protection.
+
+## 3. Upstream installer risks and their resolution
+
+The upstream installer's risks, as identified at audit time, are all addressed in this pack's installers:
+
+1. Unbacked overwrite of same-named destinations → staged install with backups of previously owned paths and refusal to touch unowned paths.
+2. Overwritten agent files without per-file backup → same staging/backup mechanism, manifest-recorded.
+3. Non-transactional merge → the merge runs inside the transaction; any failure rolls the whole config dir back.
+4. No rollback of copied files on merge failure → full rollback trap covering files, state, and config.
+5. Uninstall assuming pack ownership of names → manifest-driven removal, restore of pre-existing originals, preservation of locally edited copies, surgical config cleanup.
+6. Hardcoded name lists drifting from docs → no lean-pack name lists in the installers (installer globs `agents/*.md` and `skills/*` and records a manifest); only the `--purge-foundation-ai` fallback keeps an exact-name list, naming the previous pack's files.
+
+## 4. The active pack vs the snapshot
+
+### Skills (22 active, 13 in snapshot)
+
+**Unchanged from snapshot (3)** — byte-identical (verified with `cmp` against `source-snapshot/`):
+`code-idiom`, `refactor-code`, `slop-cleanup`.
+
+**Adapted from snapshot (9)** — what changed:
+
+- `plan-work`: renamed references `plan` → `planner` throughout (frontmatter description and identity); plan artifacts moved from the snapshot's open-ended plan-directory wording to the project's `.opencode/plans/` (final plans and drafts, with an explicit create-and-verify rule); executor vocabulary updated — the worker is the default executor for implementation and Git operations.
+- `lead-work`: start gate extended to three modes (adds review-only mode); plan path is the project's `.opencode/plans/<plan-name>.md`; completion routes commits to the worker via a separate Git task loading `git-operations` (no dedicated git agent); executor vocabulary updated; review/QA gates apply once per frozen candidate; direct tasks bundling several small items are one candidate.
+- `execute-work`: adds the "Companion and task-specific skills" activation list (nine companions plus `git-operations`; `code-idiom` stays at its Phase 0 load and `slop-cleanup` at the post-write review step); commit flow changed — never commit inside an implementation task, commits belong to a separate `COMMIT` task; LOC measurement bands reworded from verdicts to review signals; 11-point review items reworded (cohesion-driven, non-mechanical inlining/renaming); evidence-file rule now names `security-reviewer` alongside `qa-inspector` for gate verdicts.
+- `qa-inspect`: added FAIL failure classes (`IMPLEMENTATION_FAILURE`, `PLAN_DEFECT`, `ENVIRONMENT_BLOCKER`, `TEST_EXECUTION_ERROR`) and repeatability rules (preserve every attempt and its output; no silent retries or best-run selection); description rewrapped.
+- `research-topic`: stance reworked from "evidence-demander" (hostile framing) to "evidence-first" — claims are hypotheses to verify, unverified claims are labeled as such; description updated to match.
+- `review-code`: plan path under `.opencode/plans/`; expanded checklist — intent-and-scope first, deeper correctness coverage (failure paths, idempotency, N+1/unbounded work), security check cross-references the on-demand `security-reviewer`, data-and-migrations check, ~400-changed-line review-depth guidance with explicit disclosure; no agent spawning; verification status-line vocabulary expanded (`pass`/`fail`/`partial`/`blocked`/`n-a` with reasons).
+- `review-plan`: plan path under `.opencode/plans/`; executor vocabulary updated; `plan` → `planner` reference.
+- `discuss-work`: `plan` → `planner` (description, routing, ledger rules); the never-dispatch list drops the git agent and adds `security-reviewer`.
+- `architect-work`: `plan` → `planner` (identity and dispatch description).
+
+**New in this pack (10)** — and where they were ported from:
+
+- `git-operations`: replaces the snapshot's git skill; ported and adapted from `source-snapshot/skills/git-master/SKILL.md` — no longer a dispatchable agent's skill (the worker's own skill), with the ask-gate rewritten around the separate `COMMIT` task, plus new "Worktree operations" and "Exact-candidate commit check" sections.
+- `security-review`: ported from the previous Foundation AI pack's skill of the same name and re-targeted to an on-demand `security-reviewer`: the mandatory risk triggers became a coverage guide (the review runs only when the user asks), reporting goes to team-lead or the user, commit-gate semantics (Critical/High block, Medium needs a fix or explicit risk acceptance) are stated for delegated runs, and fixes are implemented by the worker.
+- Eight task-scoped companion skills ported from the previous Foundation AI pack, with Foundation role names removed (generic "task-scoped"/worker phrasing, escalation routed to team-lead, integration sections dropped): `backend-engineering`, `backend-api-design`, `database-engineering`, `frontend-engineering`, `performance-optimization`, `refactoring`, `technical-documentation`, `technical-writing`.
+
+### Agents (10 active, 10 in snapshot)
+
+- **Adapted from snapshot (8):** each of `explore`, `worker`, `architect`, `plan-reviewer`, `code-reviewer`, `qa-inspector`, `discuss`, `team-lead` gained an explicit V1 `permission` block (task wildcard-deny with allowlists, scoped edit rules, `skill: allow`, `bash: allow`) and description/identity updates: `explore` ("evidence-first" stance), `worker` (owns Git operations, loads `git-operations`), `team-lead` (once-per-candidate gate phrasing, `security-reviewer` in its allowlist), `architect`/`discuss` (`planner` references).
+- **`plan` → `planner` rename:** the snapshot's plan agent file is replaced by a new `planner` agent with `mode: primary`, an edit scope of `.opencode/plans/**` only, and a task allowlist of `explore`, `architect`, `plan-reviewer`.
+- **`security-reviewer` new:** `mode: all`, runs only on the user's explicit request, writes only under `.opencode/evidence/**` and `.opencode/tmp/**`, dispatches no one.
+- **`git-master` removed:** the Git-owner role is folded into `worker` with the `git-operations` skill; commits happen only in a separate `COMMIT` task after the independent gates.
+
+### Installer, uninstaller, snippet, docs
+
+- `install.sh`: rewritten as the staged transactional installer described in §3 (per-agent config merge preserving user keys, de-duplicated `skills.paths` union, python3 stdlib JSON, timestamped config backups).
+- `uninstall.sh`: rewritten as the manifest-driven surgical uninstaller with a preservation archive and rollback, plus the `--purge-foundation-ai` fallback for the previous pack's leftovers.
+- `opencode.jsonc.snippet`: re-targeted to the 10-agent roster and 22 `skills.paths` entries; no `default_agent` or `subagent_depth`.
+- `README.md`, `AGENTS.md`, `OPENCODE_1_19_COMPATIBILITY.md`, `SOURCE_AUDIT.md`: rewritten for the lean pack.
+
+## 5. Verification status
+
+- `bash scripts/validate-pack.sh` exits 0 (counts, frontmatter, exact permission tables, snippet mirror, stale-reference scan, snapshot integrity).
+- `bash scripts/test-install.sh` exits 0 (fresh install/uninstall, merge preservation and idempotency, unparseable-config abort, surgical uninstall, collision and preflight refusal, injected-failure rollbacks, symlink refusals, sandboxed-HOME check, and six purge-mode scenarios).
+- `.github/workflows/pack-validation.yml` runs both scripts on Ubuntu/macOS plus the pinned OpenCode 1.19.0 CLI smoke test (CI-only). The smoke test has not yet been executed for this roster; runtime enforcement of the delegation matrix remains to be observed (see `OPENCODE_1_19_COMPATIBILITY.md`).

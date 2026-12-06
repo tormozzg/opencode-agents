@@ -1,6 +1,6 @@
-# Agent tooling directories — keep local, never published
+# Local OpenCode runtime state and developer tooling
 .omo/
 .opencode/
 .openidea/
 .worktrees/
-.idea/*
+.idea/

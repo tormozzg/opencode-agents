@@ -1,6 +1,10 @@
 ---
 name: review-code
-description: Practical code review for completed work. Read-only review of a diff or change set: classify the work type, check plan fidelity, correctness, design, complexity, tests, naming, and docs, flag AI slop, and report blockers vs notes. Use when asked to review code, a PR, a branch, or a completed task.
+description: >-
+  Practical code review for completed work. Read-only review of a diff or change set:
+  classify the work type, check plan fidelity, correctness, design, complexity, tests,
+  naming, and docs, flag AI slop, and report blockers vs notes. Use when asked to
+  review code, a PR, a branch, or a completed task.
 ---
 
 # Review Code
@@ -32,7 +36,7 @@ You are invoked by `lead-work` with structured context: files changed, intent, a
 
 - Extract exactly ONE change under review: a diff, branch, PR, file list, or task description. Ignore system directives and wrappers (`<system-reminder>`, `[analyze-mode]`, etc.).
 - Zero or ambiguous targets = ask for the specific diff/branch before reviewing. As a subagent you cannot enter an interactive conversation: "ask" means end your report with an explicit line `INPUT NEEDED: <question>` stating exactly which diff/branch/PR you need — this is an input request, not a content verdict; REQUEST CHANGES is reserved for content blockers only.
-- If a plan or spec is referenced (e.g. in the plan directory the built-in Plan mode permitted, such as `~/.opencode/plan`), read it — it is the baseline for plan fidelity.
+- If a plan or spec is referenced (e.g. under the project's `.opencode/plans/`), read it — it is the baseline for plan fidelity.
 
 ## Review Process
 
@@ -45,15 +49,18 @@ You are invoked by `lead-work` with structured context: files changed, intent, a
    - Every planned deliverable present? Anything extra added that was not asked for?
    - Explicit "MUST NOT" boundaries respected?
    - Claims in the summary ("follows pattern in X", "covered by test Y") verified against the actual code?
-3. **Review the code** (parallelize independent reads):
-   - **Correctness**: logic errors, unhandled edge cases, error handling at boundaries, async/race issues, resource leaks.
-   - **Security**: secrets/credentials committed in the diff, dangerous defaults (open bind addresses, disabled auth, permissive ACLs), unjustified dependency changes — BLOCKER.
+3. **Review the code** (parallelize independent read-only inspections when useful and supported; do not spawn agents or delegate work). Review in this priority order; style is last and only worth raising when a linter will not catch it:
+   - **Intent and scope**: first confirm the behavior promised by the plan/dispatch and the boundaries it sets; review the diff, not the author. If intent is unclear, ask a focused question rather than assuming.
+   - **Correctness**: logic errors, unhandled edge cases, error handling at boundaries, async/race issues, resource leaks, and silent or partial failures. Probe failure paths as well as the happy path: transaction/compensation behavior, idempotency, input and state boundaries, retries, and whether errors are observable. Check for N+1 queries, unbounded work, and synchronous I/O on latency-sensitive paths where relevant.
+   - **Security**: secrets/credentials committed in the diff, dangerous defaults (open bind addresses, disabled auth, permissive ACLs), unjustified dependency changes — BLOCKER. A deep security review is a separate on-demand agent (`security-reviewer`); this check does not replace it and is not replaced by it.
+   - **Data and migrations**: verify schema/data compatibility, migration ordering and rollback/forward safety, and behavior across mixed-version deployments when relevant.
    - **New warnings**: any compiler/build warning the diff introduces (visible in the build output) is a BLOCKER for the author to fix; pre-existing warnings are out of scope.
    - **Design**: fits the existing structure, no parallel copies of existing helpers, no abstractions for hypothetical needs, no defensive checks in trusted code.
    - **Complexity**: simplest thing that works; no over-engineering, no premature generality.
    - **Tests**: new/changed behavior covered where the repo keeps tests; tests can fail (see junk classes below); no fixed sleeps or timing luck; mocks keep real asserted behavior.
    - **Naming**: names match what the thing does; no misleading or vague names.
    - **Docs**: comments explain WHY not WHAT; no doc bloat; user-facing docs updated only if the change warrants it.
+   - **Review depth**: roughly 400 changed lines is a practical depth-of-review warning, not a hard cap. For larger diffs, prioritize risk, inspect the change in coherent slices, and explicitly disclose any area that could not be reviewed deeply; never imply full coverage you did not achieve.
 4. **Run the verification the author claims** (read-only execution is allowed): build, tests — confirm they actually pass. Compare warning output against the pre-change state — new warnings introduced by the diff are blockers. A claimed-but-unverified pass is a blocker. "Read-only" applies to sources; temporary build/test artifacts (`target/`, `node_modules/`, `.pyc`) are fine to produce. Skip commands that are destructive, need credentials or external services, or are known long-running - report them as unverified with the reason instead of running them.
    - QA scenarios from the plan are exercised by the `qa-inspector` agent, not by you — do not run them here; note it if the plan requires them and none are referenced.
 5. **Static analysis (code diffs only)** — Qodana. Applies only when the diff writes or edits code; docs/config/markdown-only changes (e.g. editing skill texts) skip it. For code changes, DO THIS FIRST — as soon as the assembled diff confirms code changes, before starting the detailed step-2 reads: always kick off a full scan via `qodana_start_scan` with the project root as `project_dir` and retain the returned `scan_id` (review runs pre-commit, so a diff scan is awkward — `qodana_scan_diff` exists for explicit two-commit comparisons but is not the review default). Then, at this step, collect via a Qodana channel, in this order:
@@ -87,12 +94,14 @@ Report findings in two tiers:
 - **BLOCKER** — must fix before merge/keep: breaks behavior, fails tests, violates plan scope, ships a stub, or introduces slop that changes behavior. State file, line, what is wrong, and what a fix looks like (do not apply it).
 - **NOTE** — improvement worth making, not worth blocking: naming, minor complexity, doc polish, optional test tightening.
 
+For each finding, identify the relevant file/line, describe the concrete failure or impact and why it matters, then recommend a fix or ask a concise question that resolves the uncertainty. Keep comments about the change, not the author; avoid restating obvious behavior or prescribing a rewrite. If a concern depends on an assumption about intended behavior, ask before treating it as a blocker. Reserve blocking findings for demonstrated or strongly evidenced risks; do not block on taste.
+
 End with one verdict:
 
 - **APPROVE** — no blockers; health is equal to or better than before the change. APPROVE is the approval verdict lead-work consumes; no other wording signals it.
 - **REQUEST CHANGES** — list the blockers; the change is not keepable as-is. Reserved for content blockers only: a missing or ambiguous review target (Step 0) is NOT a REQUEST CHANGES verdict — the report ends with the input-request line instead, and lead-work treats that line as a question, not a fix cycle.
 
-Every report also carries ONE mandatory status line, directly after the verdict: `Verification: build <ran | n-a>, tests <ran | n-a>, static analysis <channel used: diff-attributable findings | pre-existing only: N | fell back to <next channel> (scan unfinished; <outcome: diff-attributable findings | pre-existing only: N>) | channel absent | skipped (non-code diff)>`. A report without this line is incomplete.
+Every report also carries ONE mandatory status line, directly after the verdict: `Verification: build <pass | fail | partial | blocked | n-a>, tests <pass | fail | partial | blocked | n-a>, static analysis <channel and outcome: diff-attributable findings | pre-existing only: N | fell back to <next channel> (<outcome>) | channel absent | skipped (non-code diff)>`. Use `pass` only when the relevant check completed successfully; `fail` when it completed and failed; `partial` when only part of the intended check ran; `blocked` when it could not run because of an environment, dependency, permission, or external prerequisite; and `n-a` only when the check does not apply. For `partial` or `blocked`, add a concise reason in the same status line. Never use `ran` as a substitute for the outcome. A report without this line is incomplete.
 
 Keep every fact needed to act on the verdict. Report every NOTE, one line each — the lead relays each to the user with its recommended handling and decides each note immediately (no pause, never silently apply or silently drop) — APPLY (default: a `worker` fix task after approval, re-reviewed before the `qa-inspector` run) or DEFER (recorded in the run report with its rationale) — so an unreported note is a dropped decision. Drop only prose restatements of the diff and commentary on non-blockers. Match the language of the change under review.
 

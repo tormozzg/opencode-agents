@@ -1,0 +1,109 @@
+name: Lean pack validation
+
+# The runtime smoke job needs the GitHub runner: it downloads the pinned
+# OpenCode 1.19.0 CLI, which is not available in a local dev environment.
+# Everything in the first job runs locally too (scripts/validate-pack.sh and
+# scripts/test-install.sh).
+
+on:
+  push:
+    branches:
+      - "lean-pack/**"
+    paths:
+      - "agents/**"
+      - "skills/**"
+      - "opencode.jsonc.snippet"
+      - "scripts/**"
+      - "source-snapshot/**"
+      - "README.md"
+      - "OPENCODE_1_19_COMPATIBILITY.md"
+      - "SOURCE_*.md"
+      - "AGENTS.md"
+      - "install.sh"
+      - "uninstall.sh"
+      - ".github/workflows/pack-validation.yml"
+  pull_request:
+    paths:
+      - "agents/**"
+      - "skills/**"
+      - "opencode.jsonc.snippet"
+      - "scripts/**"
+      - "source-snapshot/**"
+      - "README.md"
+      - "OPENCODE_1_19_COMPATIBILITY.md"
+      - "SOURCE_*.md"
+      - "AGENTS.md"
+      - "install.sh"
+      - "uninstall.sh"
+      - ".github/workflows/pack-validation.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: lean-pack-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  structural-and-installer-tests:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Validate structure and OpenCode V1 permissions
+        run: bash scripts/validate-pack.sh
+      - name: Test transactional install, reinstall, and uninstall
+        run: bash scripts/test-install.sh
+
+  # CI-only: downloads the pinned OpenCode 1.19.0 CLI from GitHub releases.
+  # This job cannot run in a local environment without that CLI.
+  opencode-1-19-runtime-smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Install pinned OpenCode 1.19.0 CLI
+        run: |
+          mkdir -p "$RUNNER_TEMP/opencode"
+          curl -fsSL "https://github.com/anomalyco/opencode/releases/download/v1.19.0/opencode-linux-x64.tar.gz" -o "$RUNNER_TEMP/opencode.tar.gz"
+          echo "7bb9e61ad6feacf2e89c10a6a2c1840e3de4220bb50ba1fc7110f31806076aec  $RUNNER_TEMP/opencode.tar.gz" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/opencode.tar.gz" -C "$RUNNER_TEMP/opencode"
+          OPENCODE_BIN="$(find "$RUNNER_TEMP/opencode" -type f -name opencode | head -n 1)"
+          test -n "$OPENCODE_BIN"
+          chmod +x "$OPENCODE_BIN"
+          echo "$(dirname "$OPENCODE_BIN")" >> "$GITHUB_PATH"
+      - name: Install project-local agent definitions
+        run: bash install.sh --yes --config-dir "$GITHUB_WORKSPACE/.opencode"
+      - name: Verify exact version and agent discovery
+        run: |
+          VERSION="$(opencode --version)"
+          echo "$VERSION"
+          test "$VERSION" = "1.19.0"
+          opencode agent list | tee "$RUNNER_TEMP/agents.txt"
+          grep -q '^planner (primary)$' "$RUNNER_TEMP/agents.txt"
+          grep -q '^team-lead (primary)$' "$RUNNER_TEMP/agents.txt"
+          grep -q '^discuss (all)$' "$RUNNER_TEMP/agents.txt"
+          grep -q '^security-reviewer (all)$' "$RUNNER_TEMP/agents.txt"
+          for agent in worker explore architect plan-reviewer code-reviewer qa-inspector; do
+            grep -q "^$agent (subagent)$" "$RUNNER_TEMP/agents.txt" || { echo "Missing or wrong mode: $agent"; exit 1; }
+          done
+      - name: Verify resolved project configuration
+        run: |
+          opencode debug config > "$RUNNER_TEMP/resolved-config.json"
+          jq -e '(.agent | keys | length) == 10 and (.skills.paths | length) == 22' "$RUNNER_TEMP/resolved-config.json"
+          jq -e '.agent | has("planner") and has("team-lead") and has("discuss") and has("security-reviewer") and has("worker") and has("explore") and has("architect") and has("plan-reviewer") and has("code-reviewer") and has("qa-inspector")' "$RUNNER_TEMP/resolved-config.json"
+      - name: Verify global installer and global agent discovery
+        run: |
+          GLOBAL_HOME="$RUNNER_TEMP/global-home"
+          mkdir -p "$GLOBAL_HOME"
+          HOME="$GLOBAL_HOME" bash install.sh --yes
+          cd "$RUNNER_TEMP"
+          HOME="$GLOBAL_HOME" XDG_CONFIG_HOME="$GLOBAL_HOME/.config" opencode agent list | tee "$RUNNER_TEMP/global-agents.txt"
+          grep -q '^planner (primary)$' "$RUNNER_TEMP/global-agents.txt"
+          grep -q '^team-lead (primary)$' "$RUNNER_TEMP/global-agents.txt"
+          HOME="$GLOBAL_HOME" XDG_CONFIG_HOME="$GLOBAL_HOME/.config" opencode debug config > "$RUNNER_TEMP/global-config.json"
+          jq -e '(.agent | keys | length) == 10 and (.skills.paths | length) == 22' "$RUNNER_TEMP/global-config.json"
+          HOME="$GLOBAL_HOME" bash "$GITHUB_WORKSPACE/uninstall.sh" --yes
