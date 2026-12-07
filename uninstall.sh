@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# uninstall.sh - surgical rollback for the OpenCode subagents pack.
+# uninstall.sh - manifest-driven rollback for the OpenCode subagents pack.
 #
 # Modes (from <config-dir>, the OpenCode config directory; by default
 # ~/.config/opencode, override with --config-dir <path>):
@@ -8,11 +8,10 @@
 #     - Removes exactly the files/directories listed in the pack's manifest
 #       (10 agent files, 22 skill directories) and restores previously
 #       existing originals from the recorded backup directory.
-#     - Surgically removes only the pack's own keys from the merged config
-#       file: an agent.<name> entry is deleted only if it still equals what
-#       the pack's snippet wrote (user-modified entries are kept and
-#       reported); the pack's skills.paths entries are removed while foreign
-#       paths are kept.
+#     - Never touches your OpenCode config file (the installer never modified
+#       it either): any agent.<name> entries and skills.paths entries you
+#       merged from the snippet must be removed manually. The snippet
+#       reference stays at <config-dir>/.opencode-subagents-state/snippet.json.
 #   bash uninstall.sh --purge-foundation-ai [--yes] [--config-dir PATH]
 #     Fallback cleanup for a previous 11-agent "Foundation AI" install that
 #     has no recorded state. Removes, by exact name only: the 11 Foundation
@@ -71,8 +70,6 @@ MANIFEST="$STATE_DIR/manifest.txt"
 POINTER="$STATE_DIR/last-backup"
 ORIGIN="$STATE_DIR/original-backup"
 SNIPPET_COPY="$STATE_DIR/snippet.json"
-CONFIG_TARGET_RECORD="$STATE_DIR/config-target"
-CONFIG_BACKUPS_RECORD="$STATE_DIR/config-backups.txt"
 
 assert_safe_tree_parents() {
   local root="$1" rel="$2" current part i
@@ -437,7 +434,7 @@ if [[ "$PURGE" -eq 1 ]]; then
 fi
 
 [[ ! -L "$STATE_DIR" && ! -L "$OWNER_MARKER" && ! -L "$MANIFEST" && ! -L "$ORIGIN" \
-  && ! -L "$SNIPPET_COPY" && ! -L "$CONFIG_TARGET_RECORD" ]] || {
+  && ! -L "$SNIPPET_COPY" ]] || {
   echo "ERROR: refusing symlink installer state" >&2; exit 1; }
 [[ -f "$OWNER_MARKER" && "$(cat "$OWNER_MARKER")" == "opencode-subagents-managed-v1" && -f "$MANIFEST" && -f "$ORIGIN" ]] || {
   echo "ERROR: no pack install manifest found in $STATE_DIR" >&2; exit 1; }
@@ -475,8 +472,8 @@ if [[ "$ASSUME_YES" -ne 1 ]]; then
   echo "  $MANIFEST"
   echo "Previously existing managed files will be restored from:"
   echo "  $BACKUP_DIR"
-  echo "Only the pack's own entries will be removed from the merged config file;"
-  echo "user-modified agent entries and foreign skills.paths entries are kept."
+  echo "Your opencode.jsonc is not touched; entries you merged from the snippet"
+  echo "must be removed manually."
   read -r -p "Proceed? [yes/N] " reply
   [[ "$reply" == "yes" || "$reply" == "YES" ]] || { echo "Aborted."; exit 1; }
 fi
@@ -485,9 +482,6 @@ fi
 mkdir -p "$STATE_DIR/uninstalled-current"
 UNINSTALL_DIR="$(mktemp -d "$STATE_DIR/uninstalled-current/$(date +%Y%m%d-%H%M%S).XXXXXX")"
 declare -a CURRENT_MOVED=() ORIGINAL_MOVED=()
-CONFIG_EDITED=0
-CONFIG_TARGET_PATH=""
-CONFIG_BEFORE="$UNINSTALL_DIR/config-before"
 
 rollback_uninstall() {
   local status=$?
@@ -495,10 +489,6 @@ rollback_uninstall() {
   trap - ERR INT TERM
   set +e
   local rel
-  # Undo the surgical config edit first: restore the exact pre-uninstall bytes.
-  if [[ "$CONFIG_EDITED" -eq 1 && -f "$CONFIG_BEFORE" && -n "$CONFIG_TARGET_PATH" ]]; then
-    cp "$CONFIG_BEFORE" "$CONFIG_TARGET_PATH"
-  fi
   for ((i=${#ORIGINAL_MOVED[@]}-1; i>=0; i--)); do
     rel="${ORIGINAL_MOVED[$i]}"
     if [[ -e "$CONFIG_DIR/$rel" || -L "$CONFIG_DIR/$rel" ]]; then
@@ -518,123 +508,6 @@ rollback_uninstall() {
 }
 trap rollback_uninstall ERR INT TERM
 
-# --- Surgical config cleanup (before any file moves; atomic write) ----------
-# The python step writes only via os.replace at the very end, so a failure
-# leaves the config untouched; a later failure triggers the rollback above,
-# which restores the pre-uninstall bytes from the copy made here.
-CONFIG_TARGET_NAME=""
-[[ ! -f "$CONFIG_TARGET_RECORD" ]] || CONFIG_TARGET_NAME="$(cat "$CONFIG_TARGET_RECORD")"
-if [[ -f "$SNIPPET_COPY" && -n "$CONFIG_TARGET_NAME" ]]; then
-  case "$CONFIG_TARGET_NAME" in
-    opencode.json|opencode.jsonc) ;;
-    *) echo "ERROR: unexpected config target recorded in state: $CONFIG_TARGET_NAME" >&2; exit 1 ;;
-  esac
-  CONFIG_TARGET_PATH="$CONFIG_DIR/$CONFIG_TARGET_NAME"
-  if [[ -e "$CONFIG_TARGET_PATH" || -L "$CONFIG_TARGET_PATH" ]]; then
-    [[ ! -L "$CONFIG_TARGET_PATH" ]] || { echo "ERROR: refusing symlinked config file: $CONFIG_TARGET_PATH" >&2; exit 1; }
-    cp "$CONFIG_TARGET_PATH" "$CONFIG_BEFORE"
-    python3 - "$SNIPPET_COPY" "$CONFIG_TARGET_PATH" <<'PYEOF'
-import json
-import os
-import sys
-import tempfile
-
-snippet_path, config_path = sys.argv[1], sys.argv[2]
-
-with open(snippet_path, "r", encoding="utf-8") as f:
-    snippet = json.load(f)
-if not isinstance(snippet, dict):
-    sys.stderr.write("ERROR: recorded snippet state is not a JSON object; aborting config cleanup.\n")
-    sys.exit(1)
-
-try:
-    with open(config_path, "r", encoding="utf-8") as f:
-        existing = json.load(f)
-except (json.JSONDecodeError, OSError) as exc:
-    sys.stderr.write(
-        "ERROR: existing %s is not valid JSON (%s). The config file must be valid JSON "
-        "before the pack's entries can be removed; fix it manually and rerun the uninstaller.\n"
-        % (config_path, exc)
-    )
-    sys.exit(1)
-if not isinstance(existing, dict):
-    sys.stderr.write("ERROR: existing %s is not a JSON object; aborting config cleanup.\n" % config_path)
-    sys.exit(1)
-
-changed = False
-
-# agent.<name> is deleted only when its value still equals what the pack's
-# snippet wrote; a user-modified entry is kept and reported.
-agents = existing.get("agent")
-if isinstance(agents, dict):
-    snippet_agents = snippet.get("agent") or {}
-    removed, kept = [], []
-    for name in list(agents):
-        if name in snippet_agents:
-            if agents[name] == snippet_agents[name]:
-                del agents[name]
-                removed.append(name)
-            else:
-                kept.append(name)
-    if removed:
-        changed = True
-        print("Config: removed %d pack agent entr%s." % (len(removed), "y" if len(removed) == 1 else "ies"))
-    if kept:
-        print("Config: kept user-modified agent entries: %s" % ", ".join(sorted(kept)))
-    if removed and not agents:
-        del existing["agent"]
-
-# Remove only the pack's skills.paths entries; foreign paths stay.
-skills = existing.get("skills")
-snippet_paths = set((snippet.get("skills") or {}).get("paths") or [])
-if isinstance(skills, dict) and isinstance(skills.get("paths"), list):
-    paths = skills["paths"]
-    kept_paths = [p for p in paths if p not in snippet_paths]
-    removed_count = len(paths) - len(kept_paths)
-    if removed_count:
-        changed = True
-        print("Config: removed %d pack skills.paths entr%s; kept %d foreign path%s."
-              % (removed_count, "y" if removed_count == 1 else "ies",
-                 len(kept_paths), "" if len(kept_paths) == 1 else "s"))
-        if kept_paths:
-            skills["paths"] = kept_paths
-        else:
-            del skills["paths"]
-            if not skills:
-                del existing["skills"]
-    elif paths:
-        print("Config: no pack skills.paths entries to remove; kept %d foreign path%s."
-              % (len(paths), "" if len(paths) == 1 else "s"))
-
-if not changed:
-    print("Config: nothing to remove; %s left unchanged." % config_path)
-    sys.exit(0)
-
-payload = json.dumps(existing, indent=2, ensure_ascii=False) + "\n"
-json.loads(payload)
-
-fd, tmp_path = tempfile.mkstemp(
-    dir=os.path.dirname(config_path) or ".", prefix=".opencode.jsonc.", suffix=".tmp"
-)
-try:
-    with os.fdopen(fd, "w", encoding="utf-8") as f:
-        f.write(payload)
-    os.replace(tmp_path, config_path)
-except BaseException:
-    if os.path.exists(tmp_path):
-        os.unlink(tmp_path)
-    raise
-
-print("Config: surgical cleanup written: %s" % config_path)
-PYEOF
-    CONFIG_EDITED=1
-  else
-    echo "Config: no config file at $CONFIG_TARGET_PATH; nothing to unmerge."
-  fi
-else
-  echo "Config: no snippet/config record in installer state; config file left untouched."
-fi
-
 for ((i=${#RELS[@]}-1; i>=0; i--)); do
   rel="${RELS[$i]}"
   assert_safe_tree_parents "$CONFIG_DIR" "$rel"
@@ -652,10 +525,16 @@ for ((i=${#RELS[@]}-1; i>=0; i--)); do
   fi
 done
 
-# File and config restoration is complete; commit before cleaning state pointers.
+# File restoration is complete; commit before cleaning state pointers.
 trap - ERR INT TERM
-rm -f "$MANIFEST" "$POINTER" "$ORIGIN" "$CONFIG_TARGET_RECORD" "$SNIPPET_COPY" "$CONFIG_BACKUPS_RECORD"
+rm -f "$MANIFEST" "$POINTER" "$ORIGIN"
 
 echo "The pack's managed files were removed/restored."
 echo "Original files restored from: $BACKUP_DIR"
 echo "Current installed files (including any local edits) preserved at: $UNINSTALL_DIR"
+echo "Your OpenCode configuration file was never modified."
+if [[ -f "$SNIPPET_COPY" ]]; then
+  echo "If you merged the snippet into your opencode.jsonc, remove its agent entries"
+  echo "and skills.paths entries manually; the snippet reference remains at:"
+  echo "  $SNIPPET_COPY"
+fi

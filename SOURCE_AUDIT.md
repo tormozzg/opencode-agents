@@ -25,9 +25,9 @@ The upstream installer's risks, as identified at audit time, are all addressed i
 
 1. Unbacked overwrite of same-named destinations → staged install with backups of previously owned paths and refusal to touch unowned paths.
 2. Overwritten agent files without per-file backup → same staging/backup mechanism, manifest-recorded.
-3. Non-transactional merge → the merge runs inside the transaction; any failure rolls the whole config dir back.
-4. No rollback of copied files on merge failure → full rollback trap covering files, state, and config.
-5. Uninstall assuming pack ownership of names → manifest-driven removal, restore of pre-existing originals, preservation of locally edited copies, surgical config cleanup.
+3. Non-transactional merge → resolved by removing the merge entirely: the installer is hands-off about the config (the snippet is copied into the state dir for the user to merge manually).
+4. No rollback of copied files on merge failure → with no merge step there is nothing to roll back beyond the staged files; the full rollback trap still covers files and state.
+5. Uninstall assuming pack ownership of names → manifest-driven removal, restore of pre-existing originals, preservation of locally edited copies; the config is never touched (manual cleanup, snippet reference kept).
 6. Hardcoded name lists drifting from docs → no lean-pack name lists in the installers (installer globs `agents/*.md` and `skills/*` and records a manifest); only the `--purge-foundation-ai` fallback keeps an exact-name list, naming the previous pack's files.
 
 ## 4. The active pack vs the snapshot
@@ -64,15 +64,15 @@ The upstream installer's risks, as identified at audit time, are all addressed i
 
 ### Installer, uninstaller, snippet, docs
 
-- `install.sh`: rewritten as the staged transactional installer described in §3 (per-agent config merge preserving user keys, de-duplicated `skills.paths` union, python3 stdlib JSON, timestamped config backups).
-- `uninstall.sh`: rewritten as the manifest-driven surgical uninstaller with a preservation archive and rollback, plus the `--purge-foundation-ai` fallback for the previous pack's leftovers.
+- `install.sh`: rewritten as the staged transactional installer described in §3 (hands-off about the config: `opencode.jsonc.snippet` is copied into the state dir for manual merging; no python3 dependency).
+- `uninstall.sh`: rewritten as the manifest-driven uninstaller with a preservation archive and rollback (the config is never modified), plus the `--purge-foundation-ai` fallback for the previous pack's leftovers.
 - `opencode.jsonc.snippet`: re-targeted to the 10-agent roster and 22 `skills.paths` entries; no `default_agent` or `subagent_depth`.
 - `README.md`, `AGENTS.md`, `OPENCODE_1_19_COMPATIBILITY.md`, `SOURCE_AUDIT.md`: rewritten for the lean pack.
 
 ## 5. Verification status
 
 - `bash scripts/validate-pack.sh` exits 0 (counts, frontmatter, exact permission tables, snippet mirror, stale-reference scan, snapshot integrity).
-- `bash scripts/test-install.sh` exits 0 (fresh install/uninstall, merge preservation and idempotency, unparseable-config abort, surgical uninstall, collision and preflight refusal, injected-failure rollbacks, symlink refusals, sandboxed-HOME check, and six purge-mode scenarios).
+- `bash scripts/test-install.sh` exits 0 (fresh install/uninstall, hands-off config on install and uninstall, unparseable-config tolerance, collision and preflight refusal, injected-failure rollbacks, symlink refusals, sandboxed-HOME check, and six purge-mode scenarios).
 - `.github/workflows/pack-validation.yml` runs both scripts on Ubuntu/macOS plus the pinned OpenCode 1.19.0 CLI smoke test (CI-only). The smoke test has not yet been executed for this roster; runtime enforcement of the delegation matrix remains to be observed (see `OPENCODE_1_19_COMPATIBILITY.md`).
 
 ## 6. The pi edition (`pi/`)

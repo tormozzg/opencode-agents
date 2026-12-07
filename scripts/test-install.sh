@@ -36,43 +36,35 @@ MV
   chmod +x "$1/mv"
 }
 
-# 1. Fresh install: the whole pack lands, the config is merged, no old-pack
-#    leftovers; uninstalling again removes every managed path and config key.
+# 1. Fresh install: the whole pack lands, the config is never touched, the
+#    snippet is recorded for manual merging; uninstalling again removes every
+#    managed path and keeps the snippet reference.
 FRESH="$TMP/fresh"
 bash "$INSTALL" --yes --config-dir "$FRESH" > "$TMP/fresh.log" || fail "fresh install failed"
 [[ "$(find "$FRESH/agents" -maxdepth 1 -name '*.md' -type f | wc -l | tr -d ' ')" == "10" ]] \
   || fail "expected 10 agent files after fresh install"
 [[ "$(find "$FRESH/skills" -mindepth 1 -maxdepth 1 -type d | wc -l | tr -d ' ')" == "22" ]] \
   || fail "expected 22 skill directories after fresh install"
-python3 - "$FRESH" <<'PY' || fail "fresh config merge check failed"
-import json, pathlib, sys
-cfg = json.loads((pathlib.Path(sys.argv[1]) / "opencode.jsonc").read_text(encoding="utf-8"))
-agents = cfg.get("agent") or {}
-paths = (cfg.get("skills") or {}).get("paths") or []
-assert len(agents) == 10, f"expected 10 agent keys, got {len(agents)}"
-assert len(paths) == 22, f"expected 22 skills.paths entries, got {len(paths)}"
-assert len(set(paths)) == len(paths), "duplicate skills.paths entries"
-PY
+[[ ! -e "$FRESH/opencode.jsonc" && ! -e "$FRESH/opencode.json" ]] \
+  || fail "fresh install created a config file"
+cmp -s "$FRESH/.opencode-subagents-state/snippet.json" "$SNIPPET" \
+  || fail "installer state does not hold an exact snippet copy"
 [[ -z "$(find "$FRESH" -name '*foundation-ai*')" ]] || fail "a .foundation-ai* path was created"
 [[ -z "$(find "$FRESH" -name '.opencode-subagents-stage-*')" ]] || fail "stage directory left behind"
-echo "PASS: fresh install: 10 agents, 22 skills, merged config, no foundation-ai leftovers"
+echo "PASS: fresh install: 10 agents, 22 skills, no config touched, snippet recorded, no foundation-ai leftovers"
 
 bash "$UNINSTALL" --yes --config-dir "$FRESH" > "$TMP/fresh-uninstall.log" || fail "fresh uninstall failed"
 [[ -z "$(find "$FRESH/agents" -name '*.md' -type f 2>/dev/null)" ]] || fail "managed agent remained after uninstall"
 [[ ! -d "$FRESH/skills/plan-work" ]] || fail "managed skill remained after uninstall"
-python3 - "$FRESH" <<'PY' || fail "fresh uninstall config check failed"
-import json, pathlib, sys
-cfg = json.loads((pathlib.Path(sys.argv[1]) / "opencode.jsonc").read_text(encoding="utf-8"))
-assert "agent" not in cfg, "agent block remained after uninstall"
-assert "skills" not in cfg, "skills block remained after uninstall"
-PY
+grep -q "was never modified" "$TMP/fresh-uninstall.log" || fail "uninstall did not report a hands-off config"
+[[ -f "$FRESH/.opencode-subagents-state/snippet.json" ]] || fail "snippet reference did not survive uninstall"
 [[ -f "$FRESH/.opencode-subagents-state/owner" ]] || fail "backup state lost its ownership marker"
 [[ ! -f "$FRESH/.opencode-subagents-state/manifest.txt" ]] || fail "install manifest remained after uninstall"
-echo "PASS: fresh uninstall: pack files and config keys fully removed, ownership marker kept"
+echo "PASS: fresh uninstall: pack files fully removed, snippet reference and ownership marker kept"
 
-# 2. Merge preserves the user's data: a foreign agent key, an unrelated
-#    top-level key, a model key inside agent.team-lead, and a foreign
-#    skills.paths entry all survive; a second install is idempotent.
+# 2. The installer never touches an existing config: foreign agent keys,
+#    unrelated top-level keys, and foreign skills.paths entries stay
+#    byte-identical, and a second install is idempotent.
 MERGE="$TMP/merge"
 mkdir -p "$MERGE"
 cat > "$MERGE/opencode.jsonc" <<'JSON'
@@ -87,76 +79,47 @@ cat > "$MERGE/opencode.jsonc" <<'JSON'
   }
 }
 JSON
+cp "$MERGE/opencode.jsonc" "$TMP/merge.seed"
 bash "$INSTALL" --yes --config-dir "$MERGE" > /dev/null || fail "merge install #1 failed"
 bash "$INSTALL" --yes --config-dir "$MERGE" > /dev/null || fail "merge install #2 failed"
-python3 - "$MERGE" "$SNIPPET" <<'PY' || fail "merge preservation check failed"
-import json, pathlib, sys
-cfg = json.loads((pathlib.Path(sys.argv[1]) / "opencode.jsonc").read_text(encoding="utf-8"))
-snippet = json.loads(pathlib.Path(sys.argv[2]).read_text(encoding="utf-8"))
-agents = cfg["agent"]
-s_agents = snippet["agent"]
-assert cfg.get("theme") == "dark", "unrelated top-level key lost"
-assert agents["custom-agent"] == {"description": "user's own agent", "mode": "subagent"}, "foreign agent key changed"
-tl = agents["team-lead"]
-assert tl.get("model") == "user/team-lead-model", "user model inside agent.team-lead lost"
-assert tl.get("description") == s_agents["team-lead"]["description"], "snippet keys must win on conflicts"
-assert tl.get("skill") == "lead-work", "snippet skill key missing"
-assert set(tl) == {"model", "description", "skill"}, f"unexpected team-lead keys: {sorted(tl)}"
-paths = cfg["skills"]["paths"]
-foreign = "~/.config/opencode/skills/foreign-skill/SKILL.md"
-assert paths[0] == foreign, "foreign skills.paths entry lost or reordered"
-assert sum(1 for p in paths if p in set(snippet["skills"]["paths"])) == 22, "pack paths missing"
-assert len(paths) == 23, f"expected 23 paths after merge, got {len(paths)}"
-assert len(set(paths)) == len(paths), "duplicate paths after double install"
-assert len(agents) == 11, f"expected 11 agent keys, got {len(agents)}"
-PY
-[[ -n "$(find "$MERGE" -maxdepth 1 -name 'opencode.jsonc.backup-*')" ]] || fail "no config backup was kept after merge"
-echo "PASS: merge preserves user data and is idempotent (foreign agent, top-level key, team-lead model, foreign path)"
+cmp -s "$MERGE/opencode.jsonc" "$TMP/merge.seed" \
+  || fail "installer modified an existing config file"
+[[ -z "$(find "$MERGE" -maxdepth 1 -name 'opencode.jsonc.backup-*')" ]] \
+  || fail "installer created a config backup"
+cmp -s "$MERGE/.opencode-subagents-state/snippet.json" "$SNIPPET" \
+  || fail "reinstall did not refresh the snippet reference"
+echo "PASS: installer never touches the config (foreign keys intact, idempotent, no backups)"
 
-# 3. An unparseable config aborts the install and rolls it back completely.
+# 3. An unparseable config does not block the install: the installer never
+#    reads it, so the install succeeds and the file stays byte-identical.
 BAD="$TMP/badconfig"
 mkdir -p "$BAD"
 printf '{ this is not json\n' > "$BAD/opencode.jsonc"
 cp "$BAD/opencode.jsonc" "$TMP/badconfig.seed"
-if bash "$INSTALL" --yes --config-dir "$BAD" > "$TMP/badconfig.log" 2>&1; then
-  fail "installer accepted an unparseable config"
-fi
-grep -q "valid JSON" "$TMP/badconfig.log" || fail "unparseable-config error does not mention valid JSON"
-[[ -z "$(find "$BAD/agents" -name '*.md' -type f 2>/dev/null)" ]] || fail "rollback left an agent behind"
-[[ ! -d "$BAD/skills/plan-work" ]] || fail "rollback left a skill behind"
-cmp -s "$BAD/opencode.jsonc" "$TMP/badconfig.seed" || fail "config was modified by a failed install"
-[[ -z "$(find "$BAD" -maxdepth 1 -name 'opencode.jsonc.backup-*')" ]] || fail "failed install left a config backup behind"
-[[ ! -e "$BAD/.opencode-subagents-state" ]] || fail "failed install left installer state behind"
-echo "PASS: unparseable config: install fails cleanly, nothing left behind"
+bash "$INSTALL" --yes --config-dir "$BAD" > "$TMP/badconfig.log" 2>&1 \
+  || fail "installer let an unparseable config block the install"
+[[ "$(find "$BAD/agents" -maxdepth 1 -name '*.md' -type f | wc -l | tr -d ' ')" == "10" ]] \
+  || fail "unparseable config prevented the agent install"
+cmp -s "$BAD/opencode.jsonc" "$TMP/badconfig.seed" || fail "config was modified by the install"
+bash "$UNINSTALL" --yes --config-dir "$BAD" > /dev/null || fail "uninstall with an unparseable config failed"
+cmp -s "$BAD/opencode.jsonc" "$TMP/badconfig.seed" || fail "config was modified by the uninstall"
+[[ -z "$(find "$BAD/agents" -name '*.md' -type f 2>/dev/null)" ]] || fail "managed agent remained after uninstall"
+echo "PASS: unparseable config: install and uninstall succeed, config byte-identical"
 
-# 4. Uninstall removes only the pack's config keys: 9 untouched pack entries go,
-#    a later user-added agent key and a user-modified agent.worker stay.
+# 4. Uninstall leaves config keys alone: pack entries the user merged by hand
+#    and foreign entries all stay byte-identical.
 SURG="$TMP/surgical"
 mkdir -p "$SURG"
-printf '{"agent":{"worker":{"description":"placeholder","skill":"execute-work"}},"skills":{"paths":["~/.config/opencode/skills/foreign-skill/SKILL.md"]}}\n' \
+printf '{"agent":{"worker":{"description":"pack entry","skill":"execute-work"},"user-extra":{"description":"user own"}},"skills":{"paths":["~/.config/opencode/skills/foreign-skill/SKILL.md"]}}\n' \
   > "$SURG/opencode.jsonc"
+cp "$SURG/opencode.jsonc" "$TMP/surgical.seed"
 bash "$INSTALL" --yes --config-dir "$SURG" > /dev/null || fail "surgical install failed"
-python3 - "$SURG" <<'PY' || fail "could not seed user edits"
-import json, pathlib, sys
-p = pathlib.Path(sys.argv[1]) / "opencode.jsonc"
-cfg = json.loads(p.read_text(encoding="utf-8"))
-cfg["agent"]["user-extra"] = {"description": "user's own agent"}
-cfg["agent"]["worker"]["model"] = "user/custom-model"
-p.write_text(json.dumps(cfg, indent=2) + "\n", encoding="utf-8")
-PY
 bash "$UNINSTALL" --yes --config-dir "$SURG" > "$TMP/surgical-uninstall.log" || fail "surgical uninstall failed"
-grep -q "user-modified" "$TMP/surgical-uninstall.log" || fail "user-modified agent entry was not reported"
-python3 - "$SURG" <<'PY' || fail "surgical uninstall config check failed"
-import json, pathlib, sys
-cfg = json.loads((pathlib.Path(sys.argv[1]) / "opencode.jsonc").read_text(encoding="utf-8"))
-agents = cfg.get("agent") or {}
-assert set(agents) == {"worker", "user-extra"}, f"expected only user keys kept, got {sorted(agents)}"
-assert agents["worker"].get("model") == "user/custom-model", "user-modified worker entry was not kept"
-assert agents["user-extra"].get("description") == "user's own agent", "user-added agent key lost"
-paths = (cfg.get("skills") or {}).get("paths") or []
-assert paths == ["~/.config/opencode/skills/foreign-skill/SKILL.md"], f"foreign path not preserved: {paths}"
-PY
-echo "PASS: surgical uninstall: only the pack's config keys removed, user-modified entries reported and kept"
+cmp -s "$SURG/opencode.jsonc" "$TMP/surgical.seed" \
+  || fail "uninstall modified the config file"
+grep -q "was never modified" "$TMP/surgical-uninstall.log" || fail "uninstall did not report a hands-off config"
+[[ -f "$SURG/.opencode-subagents-state/snippet.json" ]] || fail "snippet reference lost after uninstall"
+echo "PASS: uninstall leaves config keys alone (pack and foreign entries byte-identical)"
 
 # 5. A collision must abort without overwriting foreign data or creating state.
 COLLISION="$TMP/collision"
@@ -185,7 +148,7 @@ fi
 echo "PASS: preflight rejection: blocking parent file refused, nothing installed"
 
 # 7. A one-shot mv failure during installation must roll back every installed
-#    path, the state directory, and the config.
+#    path and the state directory (no config involvement at all).
 make_mv_wrapper "$TMP/install-mv-wrapper"
 INSTALL_RB="$TMP/install-rollback"
 mkdir -p "$INSTALL_RB"
@@ -196,7 +159,7 @@ fi
 [[ -z "$(find "$INSTALL_RB/agents" -name '*.md' -type f 2>/dev/null)" ]] || fail "installer rollback left an agent behind"
 [[ ! -d "$INSTALL_RB/skills/plan-work" ]] || fail "installer rollback left a skill behind"
 [[ ! -e "$INSTALL_RB/.opencode-subagents-state" ]] || fail "installer rollback left state behind"
-[[ ! -e "$INSTALL_RB/opencode.jsonc" ]] || fail "installer rollback left a merged config behind"
+[[ ! -e "$INSTALL_RB/opencode.jsonc" ]] || fail "installer rollback left a config file behind"
 [[ -z "$(find "$INSTALL_RB" -name '.opencode-subagents-stage-*')" ]] || fail "installer rollback left a stage dir behind"
 echo "PASS: injected install move failure: full rollback with no files, state, or config left"
 
@@ -222,7 +185,10 @@ CONFIG="$TMP/lifecycle"
 mkdir -p "$CONFIG/agents"
 printf 'my-agent\n' > "$CONFIG/agents/my-agent.md"
 printf '{\n  "model": "example/model"\n}\n' > "$CONFIG/opencode.jsonc"
+cp "$CONFIG/opencode.jsonc" "$TMP/lifecycle.config-seed"
 bash "$INSTALL" --yes --config-dir "$CONFIG" > /dev/null || fail "lifecycle install #1 failed"
+cmp -s "$CONFIG/opencode.jsonc" "$TMP/lifecycle.config-seed" \
+  || fail "install modified the config file"
 [[ -f "$CONFIG/agents/planner.md" ]] || fail "agent not installed"
 [[ -f "$CONFIG/agents/security-reviewer.md" ]] || fail "security-reviewer agent not installed"
 [[ -f "$CONFIG/skills/backend-engineering/SKILL.md" ]] || fail "backend-engineering skill not installed"
@@ -231,13 +197,8 @@ bash "$INSTALL" --yes --config-dir "$CONFIG" > /dev/null || fail "lifecycle inst
 [[ "$(cat "$CONFIG/agents/my-agent.md")" == "my-agent" ]] || fail "unrelated agent was changed"
 
 bash "$INSTALL" --yes --config-dir "$CONFIG" > /dev/null || fail "lifecycle reinstall failed"
-python3 - "$CONFIG" <<'PY' || fail "lifecycle merge check failed"
-import json, pathlib, sys
-cfg = json.loads((pathlib.Path(sys.argv[1]) / "opencode.jsonc").read_text(encoding="utf-8"))
-assert cfg.get("model") == "example/model", "existing top-level model lost on merge"
-assert len(cfg.get("agent") or {}) == 10, "expected 10 agent keys after merge"
-assert len((cfg.get("skills") or {}).get("paths") or []) == 22, "expected 22 skill paths after merge"
-PY
+cmp -s "$CONFIG/opencode.jsonc" "$TMP/lifecycle.config-seed" \
+  || fail "reinstall modified the config file"
 
 printf 'local-edit\n' > "$CONFIG/skills/review-code/USER.md"
 # Reject symlinked parents before moving any managed files.
@@ -261,7 +222,7 @@ grep -q "symlink uninstall archive directory" "$TMP/symlink-archive.log" || fail
 rm "$STATE_DIR/uninstalled-current"
 
 # Inject a one-shot mv failure after uninstall has moved several managed paths;
-# the surgical config edit made before the failure must be rolled back too.
+# the config is never touched, and every managed path must come back.
 make_mv_wrapper "$TMP/uninstall-mv-wrapper"
 cp "$CONFIG/opencode.jsonc" "$TMP/lifecycle.pre-uninstall"
 if PATH="$TMP/uninstall-mv-wrapper:$PATH" MV_COUNT_FILE="$TMP/uninstall-mv-count" MV_FAILED_FILE="$TMP/uninstall-mv-failed" \
@@ -269,7 +230,7 @@ if PATH="$TMP/uninstall-mv-wrapper:$PATH" MV_COUNT_FILE="$TMP/uninstall-mv-count
   fail "uninstaller ignored injected filesystem failure"
 fi
 grep -q "uninstall failed at command" "$TMP/uninstall-mv-rollback.log" || fail "failing uninstall command was not reported"
-cmp -s "$CONFIG/opencode.jsonc" "$TMP/lifecycle.pre-uninstall" || fail "uninstall rollback did not restore the config bytes"
+cmp -s "$CONFIG/opencode.jsonc" "$TMP/lifecycle.pre-uninstall" || fail "uninstall touched the config bytes"
 [[ -f "$CONFIG/agents/planner.md" ]] || fail "uninstall rollback lost a managed agent"
 [[ -f "$CONFIG/skills/review-code/SKILL.md" ]] || fail "uninstall rollback lost a managed skill"
 [[ -f "$CONFIG/skills/review-code/USER.md" ]] || fail "uninstall rollback lost local edit"
@@ -282,9 +243,9 @@ bash "$UNINSTALL" --yes --config-dir "$CONFIG" > /dev/null || fail "lifecycle un
 python3 - "$CONFIG" <<'PY' || fail "lifecycle uninstall config check failed"
 import json, pathlib, sys
 cfg = json.loads((pathlib.Path(sys.argv[1]) / "opencode.jsonc").read_text(encoding="utf-8"))
-assert cfg.get("model") == "example/model", "user top-level model lost on surgical uninstall"
-assert "agent" not in cfg, "pack agent keys remained after uninstall"
-assert "skills" not in cfg, "pack skills.paths entries remained after uninstall"
+assert cfg.get("model") == "example/model", "user top-level model lost"
+assert "agent" not in cfg, "pack agent keys appeared in the config"
+assert "skills" not in cfg, "pack skills.paths entries appeared in the config"
 PY
 [[ ! -f "$STATE_DIR/manifest.txt" ]] || fail "install manifest remained after uninstall"
 [[ -f "$STATE_DIR/owner" ]] || fail "backup state lost its ownership marker"
@@ -293,18 +254,14 @@ PY
 bash "$INSTALL" --yes --config-dir "$CONFIG" > /dev/null || fail "lifecycle reinstall #2 failed"
 [[ -f "$CONFIG/agents/planner.md" ]] || fail "reinstall after uninstall did not restore managed files"
 [[ -f "$CONFIG/skills/backend-engineering/SKILL.md" ]] || fail "reinstall omitted backend-engineering skill"
-python3 - "$CONFIG" <<'PY' || fail "reinstall merge check failed"
-import json, pathlib, sys
-cfg = json.loads((pathlib.Path(sys.argv[1]) / "opencode.jsonc").read_text(encoding="utf-8"))
-assert cfg.get("model") == "example/model", "top-level model lost on reinstall"
-assert len(cfg.get("agent") or {}) == 10, "expected 10 agent keys after reinstall"
-assert len((cfg.get("skills") or {}).get("paths") or []) == 22, "expected 22 skill paths after reinstall"
-PY
+cmp -s "$CONFIG/opencode.jsonc" "$TMP/lifecycle.config-seed" \
+  || fail "reinstall modified the config file"
 bash "$UNINSTALL" --yes --config-dir "$CONFIG" > /dev/null || fail "lifecycle uninstall #2 failed"
 [[ ! -e "$CONFIG/agents/planner.md" ]] || fail "second uninstall left managed files behind"
 find "$STATE_DIR/uninstalled-current" -name USER.md -type f | grep -q . \
   || fail "local edits inside managed content were not preserved"
-echo "PASS: lifecycle: install, reinstall, symlink refusals, uninstall rollback, surgical uninstall, reinstall, uninstall, local edits preserved"
+[[ -f "$STATE_DIR/snippet.json" ]] || fail "snippet reference did not survive the second uninstall"
+echo "PASS: lifecycle: install, reinstall, symlink refusals, uninstall rollback, hands-off config, reinstall, uninstall, local edits preserved"
 
 # 11. Every scenario ran with --config-dir under a sandboxed HOME; the default
 #     target must never exist.
@@ -478,8 +435,28 @@ set -e
   || fail "the rejected purge invocation changed files"
 
 PURGE_LEAN="$TMP/purge-vs-lean"
+mkdir -p "$PURGE_LEAN"
+# The installer no longer creates or merges a config, so the test seeds the
+# lean-pack keys (straight from the snippet) plus old-pack keys itself.
 bash "$INSTALL" --yes --config-dir "$PURGE_LEAN" > /dev/null \
   || fail "lean install for the purge test failed"
+[[ ! -e "$PURGE_LEAN/opencode.jsonc" ]] || fail "lean install created a config file"
+python3 - "$PURGE_LEAN" "$SNIPPET" <<'PY' || fail "could not seed lean-pack config keys"
+import json, pathlib, sys
+snippet = json.loads(pathlib.Path(sys.argv[2]).read_text(encoding="utf-8"))
+cfg = {
+    "theme": "dark",
+    "subagent_depth": 2,
+    "agent": dict(snippet["agent"]),
+    "skills": {"paths": list(snippet["skills"]["paths"])},
+}
+cfg["agent"]["hari-seldon"] = {"description": "old pack"}
+cfg["agent"]["hugo-amaryl"] = {"description": "old pack"}
+cfg["default_agent"] = "hari-seldon"
+cfg["skills"]["paths"].append("~/.config/opencode/skills/plan-validation/SKILL.md")
+(pathlib.Path(sys.argv[1]) / "opencode.jsonc").write_text(
+    json.dumps(cfg, indent=2) + "\n", encoding="utf-8")
+PY
 for name in "${PURGE_AGENTS[@]}"; do
   printf '%s agent\n' "$name" > "$PURGE_LEAN/agents/$name.md"
 done
@@ -490,17 +467,6 @@ done
 mkdir -p "$PURGE_LEAN/foundation-ai/protocols"
 printf 'protocol text\n' > "$PURGE_LEAN/foundation-ai/protocols/security-policy.md"
 printf '{ "old": true }\n' > "$PURGE_LEAN/foundation-ai/opencode.jsonc.fragment"
-python3 - "$PURGE_LEAN" <<'PY' || fail "could not seed old-pack config keys"
-import json, pathlib, sys
-p = pathlib.Path(sys.argv[1]) / "opencode.jsonc"
-cfg = json.loads(p.read_text(encoding="utf-8"))
-cfg["agent"]["hari-seldon"] = {"description": "old pack"}
-cfg["agent"]["hugo-amaryl"] = {"description": "old pack"}
-cfg["default_agent"] = "hari-seldon"
-cfg["subagent_depth"] = 2
-cfg["skills"]["paths"].append("~/.config/opencode/skills/plan-validation/SKILL.md")
-p.write_text(json.dumps(cfg, indent=2) + "\n", encoding="utf-8")
-PY
 bash "$UNINSTALL" --purge-foundation-ai --yes --config-dir "$PURGE_LEAN" > "$TMP/purge-lean.log" \
   || fail "purge on a lean-pack config dir failed"
 for name in planner team-lead security-reviewer; do
@@ -560,4 +526,4 @@ done
   || fail "purge rollback left state/backup directories behind"
 echo "PASS: injected purge move failure: config bytes, all files, and state fully restored"
 
-echo "PASS: installer collision safety, preflight rollback, injected-failure rollback, symlink rejection, install, merge preservation, surgical uninstall, repeat install, uninstall, user-data preservation, and foundation-ai purge mode"
+echo "PASS: installer collision safety, preflight rollback, injected-failure rollback, symlink rejection, install, hands-off config, uninstall, repeat install, user-data preservation, and foundation-ai purge mode"

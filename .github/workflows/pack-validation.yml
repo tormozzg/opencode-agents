@@ -77,6 +77,8 @@ jobs:
           echo "$(dirname "$OPENCODE_BIN")" >> "$GITHUB_PATH"
       - name: Install project-local agent definitions
         run: bash install.sh --yes --config-dir "$GITHUB_WORKSPACE/.opencode"
+      - name: Merge the config snippet manually (the installer is hands-off)
+        run: cp opencode.jsonc.snippet "$GITHUB_WORKSPACE/.opencode/opencode.jsonc"
       - name: Verify exact version and agent discovery
         run: |
           VERSION="$(opencode --version)"
@@ -100,6 +102,7 @@ jobs:
           GLOBAL_HOME="$RUNNER_TEMP/global-home"
           mkdir -p "$GLOBAL_HOME"
           HOME="$GLOBAL_HOME" bash install.sh --yes
+          cp "$GITHUB_WORKSPACE/opencode.jsonc.snippet" "$GLOBAL_HOME/.config/opencode/opencode.jsonc"
           cd "$RUNNER_TEMP"
           HOME="$GLOBAL_HOME" XDG_CONFIG_HOME="$GLOBAL_HOME/.config" opencode agent list | tee "$RUNNER_TEMP/global-agents.txt"
           grep -q '^planner (primary)$' "$RUNNER_TEMP/global-agents.txt"

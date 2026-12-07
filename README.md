@@ -99,14 +99,10 @@ What the installer does:
 - Copies the 10 agent files to `<config-dir>/agents/` and the 22 skill
   directories to `<config-dir>/skills/` (transactionally: collision-checked,
   staged, backed up, and rolled back completely on any failure).
-- Merges `opencode.jsonc.snippet` into `<config-dir>/opencode.jsonc` (or an
-  existing `opencode.json`; `.jsonc` is preferred and created when neither
-  exists), backing up the previous file to `<file>.backup-<timestamp>`
-  first. The merge preserves your unrelated config keys and any per-agent
-  properties you set by hand (such as `"model"`); the pack's `skills.paths`
-  entries are added without duplicating yours.
-- Restarts: OpenCode reads its config at startup — restart OpenCode after
-  installing.
+- Copies `opencode.jsonc.snippet` to
+  `<config-dir>/.opencode-subagents-state/snippet.json` for reference. Your
+  `opencode.jsonc` is never read or written: merge the snippet's `agent`
+  entries and `skills.paths` into it manually, then restart OpenCode.
 
 ## Coming from Foundation AI
 
@@ -136,8 +132,9 @@ and a mid-purge failure rolls everything back.
 
 Just install — the names you know are still there, with two changes:
 `git-master` is replaced by `worker` + `git-operations` (the worker now owns
-Git operations), and `plan` is renamed to `planner`. Any per-agent or
-top-level `"model"` keys you set by hand in your config survive the merge.
+Git operations), and `plan` is renamed to `planner`. Per-agent and top-level
+`"model"` keys you set by hand in your config are never touched by the
+installer or uninstaller.
 
 ## Uninstall
 
@@ -148,10 +145,10 @@ top-level `"model"` keys you set by hand in your config survive the merge.
 Add the same `--config-dir <path>` if you installed to an alternative
 directory. The uninstaller is the exact inverse of the installer: it removes
 only the manifest-listed agent files and skill directories (restoring any
-previously existing originals from the recorded backup), preserves your
-locally edited copies under `.opencode-subagents-state/uninstalled-current/`,
-and surgically removes only the pack's config entries — a user-modified
-agent entry is kept and reported, and foreign `skills.paths` entries stay.
+previously existing originals from the recorded backup) and preserves your
+locally edited copies under `.opencode-subagents-state/uninstalled-current/`.
+Your `opencode.jsonc` is never modified: entries you merged from the snippet
+are removed manually (the snippet reference stays in the state dir for that).
 
 ## Development
 

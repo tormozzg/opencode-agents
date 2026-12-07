@@ -92,18 +92,17 @@ flags or empty values exit 2 before anything happens; both scripts refuse to run
 
 Installer behavior (verified against `install.sh`, echoed by the tests): staged, transactional install —
 collision-checked and staged before anything moves; unowned existing paths abort; previously owned paths are
-backed up under `<config-dir>/.opencode-subagents-state/`; any failure (including the config merge) rolls the
-config dir back to its exact pre-install state. The merge is per-key: user-set per-agent properties (e.g.
-`"model"`) and unrelated top-level keys survive, snippet keys win on conflicts, `skills.paths` becomes a
-de-duplicated union, and all other keys are untouched. python3 stdlib `json` does the merge: an unparseable
-existing config aborts the install rather than corrupting it, and JSONC comments are lost on merge (the
-`<file>.backup-<timestamp>` copy keeps the original).
+backed up under `<config-dir>/.opencode-subagents-state/`; any failure rolls the config dir back to its exact
+pre-install state. The installer is fully hands-off about the config: it never reads or writes `opencode.jsonc`
+(no python3 dependency) and instead copies `opencode.jsonc.snippet` to
+`<config-dir>/.opencode-subagents-state/snippet.json` for the user to merge manually (agent entries under
+`agent` and a `skills.paths` union).
 
 Uninstaller behavior: normal mode removes exactly the manifest-listed paths, restores previously existing
 originals from the recorded backup, preserves current installed files (including local edits) under
-`.opencode-subagents-state/uninstalled-current/`, and surgically edits the config — an `agent.<name>` entry is
-deleted only if it still equals what the snippet wrote (user-modified entries are kept and reported); only the
-pack's `skills.paths` entries go. `--purge-foundation-ai` removes the previous pack's files and config keys by
+`.opencode-subagents-state/uninstalled-current/`, and never touches the config (entries the user merged from
+the snippet are removed manually; the snippet reference stays in the state dir).
+`--purge-foundation-ai` removes the previous pack's files and config keys by
 exact name — leaving its state dir, backups, shared-name skills, and everything else in place — with its own
 backup and rollback.
 

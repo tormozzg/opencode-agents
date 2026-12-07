@@ -33,9 +33,14 @@ Every agent's V1 permission map starts with `"*": "deny"` for `task`, then adds 
 - `discuss`, `security-reviewer`: `all` — user-selectable and callable as subagents (`security-reviewer` only on the user's explicit request).
 - `explore`, `worker`, `architect`, `plan-reviewer`, `code-reviewer`, `qa-inspector`: `subagent` — child-only.
 
-## Config snippet merge
+## Config snippet
 
-`install.sh` merges `opencode.jsonc.snippet` (pure JSON) into the user's config: per-agent entries under `agent` (user-set properties such as `"model"` survive; snippet keys win on conflicts) and a de-duplicated union under `skills.paths`. No other keys are added, changed, or removed.
+`install.sh` never reads or writes the user's config. It copies
+`opencode.jsonc.snippet` (pure JSON) to
+`<config-dir>/.opencode-subagents-state/snippet.json`, and the user merges it
+manually: per-agent entries under `agent` and the pack's `skills.paths`
+entries (a de-duplicated union with any existing paths). No other keys are
+added, changed, or removed, and the uninstaller leaves the config untouched.
 
 ## Evidence and runtime validation
 
