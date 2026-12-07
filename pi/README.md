@@ -4,8 +4,9 @@ This `pi/` subtree is the same lean pack as the repo root, adapted to the
 [pi coding agent](https://docs.pi.dev) (`pi`, npm `@earendil-works/pi-coding-agent`)
 and the [pi-subagents](https://github.com/nicobailon/pi-subagents) extension.
 Same 10 roles, same 22 skills, same discipline: planner and team-lead conduct,
-worker implements and owns Git operations, review and QA gates stay
-independent, and every flow starts on your explicit request.
+worker implements and owns Git operations, the review, QA, and security gates
+stay independent and run only when you ask, and every flow starts on your
+explicit request.
 
 What ships here:
 
@@ -114,10 +115,9 @@ works too ("use worker to ...", "plan this", "run QA").
   before handoff. The planner never implements.
 - `/lead <plan path or task>` — role takeover: act as the team-lead. All work
   is dispatched — `worker` implements, `explore` researches — and every claim
-  is verified on return. Each frozen candidate gets ONE `code-reviewer`
-  review and ONE `qa-inspector` QA run; candidates with no behavior change
-  (docs, comments, formatting, typos) skip the QA run, the code review
-  remains the gate. Commits happen only when you ask, as a separate worker
+  is verified on return. `code-reviewer`, `qa-inspector`, and
+  `security-reviewer` run only when you ask for them — never on the lead's
+  own initiative. Commits happen only when you ask, as a separate worker
   Git task — never automatically.
 - `/discuss <topic>` — role takeover: act as the discussion partner. Claims
   are grounded via `explore` and `code-reviewer` dispatches; it never edits

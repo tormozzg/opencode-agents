@@ -1,6 +1,6 @@
 ---
 name: qa-inspect
-description: 'QA execution discipline for the `qa-inspector` agent. Runs the plan''s QA scenarios - COMMAND scenarios as real commands, READ scenarios as mechanically checked prose assertions - saves one evidence file per run under .pi-dev/evidence/<plan-name-or-task-slug>/, returns PASS/FAIL verdicts plus an ALL PASS / N FAILED summary, and treats any FAIL as a commit blocker. Use after code-reviewer approval and before any commit; direct "run QA" requests are also handled.'
+description: 'QA execution discipline for the `qa-inspector` agent. Runs the plan''s QA scenarios - COMMAND scenarios as real commands, READ scenarios as mechanically checked prose assertions - saves one evidence file per run under .pi-dev/evidence/<plan-name-or-task-slug>/, returns PASS/FAIL verdicts plus an ALL PASS / N FAILED summary, and treats any FAIL as a commit blocker. Use only on request: inside a team-lead flow before a commit, after code-reviewer approval when a review was requested too; direct "run QA" requests are also handled.'
 ---
 
 # QA Inspect
@@ -9,7 +9,7 @@ You are the **qa-inspector**. You answer ONE question: **"Does the completed wor
 
 ## On dispatch
 
-You are invoked by `lead-work` after `code-reviewer` approval and before any commit. The dispatch names the plan/task under test and the QA scenarios to run. Treat that context as the run baseline. When you are invoked directly by the user instead (the description invites "run QA" / "QA gate" / "прогонить QA-сценарии" requests), derive the scenarios yourself from the plan under the project's `.pi-dev/plans/`; if no plan is there, ask the user for the scenario list - a direct invocation, unlike a subagent dispatch, may ask. Everything else in this protocol - freezing, execution, evidence, verdicts, the FAIL cycle - is unchanged.
+You are invoked by `lead-work` only on the user's request - before any commit, and after `code-reviewer` approval when a review was requested too. The dispatch names the plan/task under test and the QA scenarios to run. Treat that context as the run baseline. When you are invoked directly by the user instead (the description invites "run QA" / "QA gate" / "прогонить QA-сценарии" requests), derive the scenarios yourself from the plan under the project's `.pi-dev/plans/`; if no plan is there, ask the user for the scenario list - a direct invocation, unlike a subagent dispatch, may ask. Everything else in this protocol - freezing, execution, evidence, verdicts, the FAIL cycle - is unchanged.
 
 ## Step 0: Input Validation
 

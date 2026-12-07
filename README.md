@@ -32,27 +32,28 @@ Three flows, all started by you:
    **you** switch to `team-lead`, which runs the plan by delegating to
    `worker` and verifying every claim.
 2. **A small fix.** Select `team-lead` directly — no plan needed. It
-   delegates the work to `worker` and gates every frozen candidate with ONE
-   `code-reviewer` review and ONE `qa-inspector` run. The QA run is skipped
-   only for candidates with no behavior change (docs, comments, formatting,
-   typos); the code review remains the gate. A commit happens only when you ask, as a separate `worker` Git
-   task — never automatically.
+   delegates the work to `worker` and verifies every claim itself;
+   `code-reviewer` and `qa-inspector` run only when you ask for them. A
+   commit happens only when you ask, as a separate `worker` Git task — never
+   automatically.
 3. **Thinking.** Select `discuss` to talk through a design or pressure-test
    an idea (it grounds the debate via `@explore` and `@code-reviewer` and
    never edits files), then hand the outcome to `planner`.
 
-`security-reviewer` runs strictly on demand: select it directly, or ask
-`team-lead` to dispatch it — team-lead never dispatches it on its own
-initiative. Inside a team-lead flow its verdict gates the commit:
-Critical/High findings block it, Medium findings need a fix or your explicit
-risk acceptance.
+`code-reviewer`, `qa-inspector`, and `security-reviewer` run strictly on
+demand: invoke them directly (`@code-reviewer`, `@qa-inspector`, or the
+selectable `security-reviewer`) or ask `team-lead` to dispatch them —
+team-lead never dispatches them on its own initiative. Inside a team-lead
+flow a requested gate's verdict gates the commit: review blockers, QA
+`FAIL`s, and Critical/High security findings block it; Medium security
+findings need a fix or your explicit risk acceptance.
 
 ## Agents
 
 | Agent | Mode | Variant | Description (exact frontmatter text) |
 |---|---|---|---|
 | `planner` | primary | high | "Planner: the pack's planner - turns a request into ONE brief, decision-complete work plan: bounded size, dependency-annotated task rows, resolved defaults recorded in the plan, acceptance criteria the executor can run. Explores before asking, delegates research to explore only, consults architect for complex designs, never dispatches worker, never implements, never starts execution. Runs a mandatory plan-reviewer audit of the written plan before handoff. Use for planning, designing, or breaking down work." |
-| `team-lead` | primary | high | "Team Lead: orchestrates execution of a plan or direct task by delegating everything. Loads the lead-work skill first, routes unclear topics to explore and ready work to worker, verifies every claim, runs a mandatory @code-reviewer review and @qa-inspector QA run once per candidate before any commit, never writes code. Use for running a plan, coordinating waves, or driving work to completion." |
+| `team-lead` | primary | high | "Team Lead: orchestrates execution of a plan or direct task by delegating everything. Loads the lead-work skill first, routes unclear topics to explore and ready work to worker, verifies every claim, dispatches @code-reviewer, @qa-inspector, and @security-reviewer only when you ask, never writes code. Use for running a plan, coordinating waves, or driving work to completion." |
 | `discuss` | all | high | "Discuss: a discussion partner that debates code and improvement proposals - grounds the dialogue in facts via @explore and @code-reviewer, critiques constructively, and hands converged outcomes to planner or team-lead. Never edits project files, never builds plans. Use for talking through designs, weighing alternatives, or pressure-testing an idea before planning." |
 | `security-reviewer` | all | low | "Security reviewer: independent, on-demand security review of a change, branch, or module - threat modeling and evidence-backed findings by severity, never fixes code and never accepts risk. Runs only when the user asks: select it directly, or ask team-lead to dispatch it before a commit. Loads the security-review skill first." |
 | `explore` | subagent | low | "Explore: investigates a topic across code, docs, and the web with an evidence-first stance. Cites every claim, returns numbered concise findings. Use for research, fact-finding, or grounding decisions." |

@@ -66,7 +66,7 @@ If you cannot state the scenario contract, you do not understand the task yet �
 
 Work in short act-inspect-verify loops so early mistakes surface before later steps build on them:
 
-Work silently: act, verify, inspect — no narration of deliberation, no permission-begging. Never stage, commit, push, or otherwise modify git history as part of an implementation assignment. Commits belong to a separate Git task explicitly labeled `COMMIT` that team-lead issues after the independent review and QA gates pass; load `git-operations` before any Git operation beyond read-only inspection. If an implementation task asks for the change to be committed, report commit-readiness and let the lead route it.
+Work silently: act, verify, inspect — no narration of deliberation, no permission-begging. Never stage, commit, push, or otherwise modify git history as part of an implementation assignment. Commits belong to a separate Git task explicitly labeled `COMMIT` that team-lead issues after the gates the user requested (code review, QA, security review) pass; load `git-operations` before any Git operation beyond read-only inspection. If an implementation task asks for the change to be committed, report commit-readiness and let the lead route it.
 
 1. Make the change (targeted edit over file rewrite when the result is identical).
 2. **Run diagnostics on the changed file** (`lsp_diagnostics` or the language's type checker). Zero new errors and zero new warnings on changed files before moving on. A warning you cannot fix within scope (e.g. a third-party deprecation) becomes a named follow-up in your report — never silently left.
