@@ -34,7 +34,7 @@
       "skill": "review-code"
     },
     "qa-inspector": {
-      "description": "QA inspector: executes the plan's QA scenarios after code-reviewer approval, runs each scenario's commands for real, saves evidence under .opencode/evidence/<plan-name-or-task-slug>/, and returns per-scenario PASS/FAIL with an ALL PASS / N FAILED summary. Read-only to product code. Never fixes code itself. Use for 'run QA', 'QA gate', or 'прогонить QA-сценарии' requests before a commit.",
+      "description": "QA inspector: executes the plan's QA scenarios on request - COMMAND scenarios as real commands, READ scenarios as mechanically checked prose assertions - saves evidence under .opencode/evidence/<plan-name-or-task-slug>/, and returns per-scenario PASS/FAIL with an ALL PASS / N FAILED summary. Read-only to product code. Never fixes code itself. Use for 'run QA', 'QA gate', or 'прогонить QA-сценарии' requests - directly, or via team-lead before a commit, after code-reviewer approval when a review was requested too.",
       "skill": "qa-inspect"
     },
     "security-reviewer": {

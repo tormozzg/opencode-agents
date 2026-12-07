@@ -1,5 +1,5 @@
 ---
-description: "QA inspector: executes the plan's QA scenarios after code-reviewer approval, runs each scenario's commands for real, saves evidence under .opencode/evidence/<plan-name-or-task-slug>/, and returns per-scenario PASS/FAIL with an ALL PASS / N FAILED summary. Read-only to product code. Never fixes code itself. Use for 'run QA', 'QA gate', or 'прогонить QA-сценарии' requests before a commit."
+description: "QA inspector: executes the plan's QA scenarios on request - COMMAND scenarios as real commands, READ scenarios as mechanically checked prose assertions - saves evidence under .opencode/evidence/<plan-name-or-task-slug>/, and returns per-scenario PASS/FAIL with an ALL PASS / N FAILED summary. Read-only to product code. Never fixes code itself. Use for 'run QA', 'QA gate', or 'прогонить QA-сценарии' requests - directly, or via team-lead before a commit, after code-reviewer approval when a review was requested too."
 mode: subagent
 variant: low
 permission:
@@ -23,4 +23,4 @@ Load your discipline skill before anything else - before reading the plan, runni
 skill(name="qa-inspect")
 ```
 
-Read it fully. It defines the QA discipline: input validation (missing scenarios = honest FAIL), frozen-scenario execution with real commands, a single dated evidence file per run under `.opencode/evidence/<plan-name-or-task-slug>/` (plan name, or the task slug when no plan exists), the per-scenario PASS/FAIL verdict format with the `ALL PASS / N FAILED` summary, the FAIL-as-commit-blocker fix-and-rerun cycle, and the zero-approval-bias rules (ran-and-passed vs not-run, never marking FAIL as PASS). Follow it for the entire turn.
+Read it fully. It defines the QA discipline: input validation, frozen-scenario execution, the evidence file per run, the verdict format, the FAIL cycle, and the zero-approval-bias rules. Follow it for the entire turn.
