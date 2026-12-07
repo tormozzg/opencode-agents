@@ -30,9 +30,11 @@ Three flows, all started by you:
    decision-complete plan to `.opencode/plans/<name>.md` in your project.
    Every plan gets a mandatory `plan-reviewer` audit before handoff. Then
    **you** switch to `team-lead`, which runs the plan by delegating to
-   `worker` and verifying every claim.
+   `worker` and verifying every claim by reading — it never runs tests or
+   QA itself.
 2. **A small fix.** Select `team-lead` directly — no plan needed. It
-   delegates the work to `worker` and verifies every claim itself;
+   delegates the work to `worker` and checks what comes back against what
+   it asked for — by reading, never by running tests or QA scripts itself;
    `code-reviewer` and `qa-inspector` run only when you ask for them. A
    commit happens only when you ask, as a separate `worker` Git task — never
    automatically.

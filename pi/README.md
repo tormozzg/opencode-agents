@@ -115,7 +115,8 @@ works too ("use worker to ...", "plan this", "run QA").
   before handoff. The planner never implements.
 - `/lead <plan path or task>` — role takeover: act as the team-lead. All work
   is dispatched — `worker` implements, `explore` researches — and every claim
-  is verified on return. `code-reviewer`, `qa-inspector`, and
+  is verified on return by reading — the lead never runs tests or QA scripts
+  itself. `code-reviewer`, `qa-inspector`, and
   `security-reviewer` run only when you ask for them — never on the lead's
   own initiative. Commits happen only when you ask, as a separate worker
   Git task — never automatically.
