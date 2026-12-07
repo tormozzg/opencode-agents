@@ -121,8 +121,9 @@ works too ("use worker to ...", "plan this", "run QA").
   own initiative. Commits happen only when you ask, as a separate worker
   Git task — never automatically.
 - `/discuss <topic>` — role takeover: act as the discussion partner. Claims
-  are grounded via `explore` and `code-reviewer` dispatches; it never edits
-  files and hands converged outcomes to `/plan` or `/lead`.
+  are grounded before opining, with `explore` and `code-reviewer` dispatched
+  only as `discuss-work` directs; it never edits files and hands converged
+  outcomes to `/plan` or `/lead`.
 - `/security <target>` — dispatches the `security-reviewer` child and relays
   its report verbatim with severity findings. It runs only because you asked;
   no agent dispatches it on its own initiative.
