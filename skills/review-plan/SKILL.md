@@ -141,12 +141,13 @@ Issue **REJECT** ONLY when:
 **Summary**: 1-2 sentences of prose explaining the verdict.
 
 If REJECT - **Blocking Issues** (max 3): numbered, each naming the exact issue and the change needed.
+If OKAY - **Next**: "Hand off v<n> as approved. Notes are informational - never a reason to edit the plan."
 ```
 The Reviewed line is mandatory: verify the plan's self-identifying header carries its path and version and quote it verbatim; the echoed version is the authoritative approval record.
 
 **Blocking Issues cap**: the max-3 limit is a presentation cap, not a filter - blockers beyond the first three are each summarized in one line (or listed under Notes) and never silently dropped.
 
-Notes (non-blockers) are listed separately, briefly.
+Notes (non-blockers) are listed separately, briefly, under any verdict. A note is never a revision trigger - only the Blocking Issues of a `[REJECT]` are; with `[OKAY]` the notes ride along with the approval, and the planner hands the reviewed version off without editing the plan for them.
 
 An input-validation failure (Step 0) ends the report with its own outcome per Step 0 - it never uses, and is never confused with, the content verdicts `[OKAY]`/`[REJECT]`.
 
