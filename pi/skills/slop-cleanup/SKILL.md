@@ -42,11 +42,11 @@ Hunt one pattern at a time. Signature → first move:
 2. **Write the cleanup plan before the first edit.** List the categories found, per file, with the intended move for each. The plan is what gets reviewed; improvisation is how behavior changes sneak into "just deleting dead code".
 3. **One category per pass.**
    - A single pass that mixes dead-code deletion, test rewrites, and module splits cannot be verified as behavior-preserving.
-   - Small steps, tests after each, revert on red — the refactor-code step loop.
+   - Small steps, tests after each, revert on red — by path, only the files the pass edited (the refactor-code step loop; see git-operations, Working-tree discards).
 4. **Delete, never comment out.** Commented-out code is the same dead weight plus noise, and version control already remembers. The same applies to `#[allow(dead_code)]`-style suppressions that hide the dead helper instead of removing it.
 5. **Re-verify after every pass.** Run the related tests (and build) after each pass; quote the pre/post test trail in the final report — no evidence files (those belong to `explore` and `qa-inspector`).
 6. **Back out risky cleanup.**
-   - A pass whose equivalence you cannot verify, or whose tests changed outcomes, is reverted — not pushed forward with a shrug.
+   - A pass whose equivalence you cannot verify, or whose tests changed outcomes, is reverted by path — not pushed forward with a shrug.
    - Report what you backed out and why; the lead decides if it becomes a planned task.
 
 ## When deletion is the answer

@@ -35,8 +35,10 @@ Three flows, all started by you:
 2. **A small fix.** Select `team-lead` directly — no plan needed. It
    delegates the work to `worker` and checks what comes back against what
    it asked for — by reading, never by running tests or QA scripts itself;
-   `code-reviewer` and `qa-inspector` run only when you ask for them. A
-   commit happens only when you ask, as a separate `worker` Git task — never
+   `code-reviewer` and `qa-inspector` run only when you ask for them. Each
+   finished task is saved as a `wip:` checkpoint commit inside the run's
+   worktree; the single clean commit happens only when you ask, as a separate
+   `worker` Git task that squash-merges the run's work — never
    automatically.
 3. **Thinking.** Select `discuss` to talk through a design or pressure-test
    an idea (it grounds the debate via `@explore` and `@code-reviewer` and
@@ -59,7 +61,7 @@ findings need a fix or your explicit risk acceptance.
 | `discuss` | all | high | "Discuss: a discussion partner that debates code and improvement proposals - grounds the dialogue in facts via @explore and @code-reviewer, critiques constructively, and hands converged outcomes to planner or team-lead. Never edits project files, never builds plans. Use for talking through designs, weighing alternatives, or pressure-testing an idea before planning." |
 | `security-reviewer` | all | low | "Security reviewer: independent, on-demand security review of a change, branch, or module - threat modeling and evidence-backed findings by severity, never fixes code and never accepts risk. Runs only when the user asks: select it directly, or ask team-lead to dispatch it before a commit. Loads the security-review skill first." |
 | `explore` | subagent | low | "Explore: investigates a topic across code, docs, and the web with an evidence-first stance. Cites every claim, returns numbered concise findings. Use for research, fact-finding, or grounding decisions." |
-| `worker` | subagent | low | "Worker: implements delegated tasks, owns the pack's Git operations, and verifies before declaring done. Loads the execute-work discipline first, then writes code, runs diagnostics/build/tests, and reports with evidence; loads git-operations before any Git operation (commits in a separate COMMIT task, rebase/squash, history search, worktree lifecycle). Use for any delegated implementation or Git work." |
+| `worker` | subagent | low | "Worker: implements delegated tasks, owns the pack's Git operations, and verifies before declaring done. Loads the execute-work discipline first, then writes code, runs diagnostics/build/tests, and reports with evidence; loads git-operations before any Git operation (end-of-task wip checkpoint in the run's worktree, squash-merge landing, safe path-scoped reverts, history search, worktree lifecycle). Use for any delegated implementation or Git work." |
 | `architect` | subagent | high | "Architect: designs the architecture for complex work - a new feature spanning multiple components, a whole project from zero, or server/infrastructure changes. Consulted by the planner; analyzes constraints and non-functional requirements, weighs alternatives with trade-offs, records key decisions, risks, and rollout/operations considerations, and writes ONE architecture evidence file under .opencode/evidence/. Read-only to product code: never writes code, never writes plan task rows. Use for 'design the architecture', 'спроектируй архитектуру', or when the planner hands off a complex design." |
 | `plan-reviewer` | subagent | high | "Plan reviewer: reviews draft work plans for executability and valid references. Loads the review-plan skill first, performs Momus + Metis review, returns blockers and notes. Never rewrites plans - returns blockers instead, even on request." |
 | `code-reviewer` | subagent | low | "Code reviewer: reviews diffs and completed changes for correctness, quality, and plan fidelity. Loads the review-code skill first, classifies the work type, checks blockers vs notes, returns comments or approval. Never fixes code itself." |

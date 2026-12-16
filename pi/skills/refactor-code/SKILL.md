@@ -32,12 +32,12 @@ Refactoring is changing the internal structure of code to make it easier to unde
 |---|---|---|
 | 1 | Apply ONE small behavior-preserving transformation. | — |
 | 2 | Run the related tests immediately. | — |
-| 3 | Green → proceed to the next step. | Red → **revert immediately**; never debug a broken refactoring forward. |
+| 3 | Green → proceed to the next step. | Red → **revert immediately, by path** - only the files this step edited (`git restore -- <path>`, never a tree-wide discard; see git-operations, Working-tree discards); never debug a broken refactoring forward. |
 | 4 | The system is kept fully working after each step — this is the invariant, not a goal state. | — |
 
-- **Revert, then shrink.** After a revert, retry with a smaller step. A step too big to land is information about the size, not about the tests.
+- **Revert, then shrink.** After a revert (always path-scoped - see step 3), retry with a smaller step. A step too big to land is information about the size, not about the tests.
 - **Run the whole relevant suite, not just the touched test.** A shared helper moved can break a distant caller; the point of small steps is that a failure names the step that caused it.
-- **Verification checkpoints, not commits.** Each step is fixed by running the tests — a green run is the checkpoint; never let unverified structure accumulate. The worker never stages or commits: commits happen only on user request, through the pack's git flow handed to the lead.
+- **Verification checkpoints, not commits.** Each step is fixed by running the tests — a green run is the checkpoint; never let unverified structure accumulate. No commit per step: the worker's only commit is the single end-of-task `wip:` checkpoint prescribed by git-operations (Checkpoint Mode); the landing commit happens only on the user's request, through the pack's git flow handed to the lead.
 
 ## No improvised refactoring
 

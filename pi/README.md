@@ -118,8 +118,10 @@ works too ("use worker to ...", "plan this", "run QA").
   is verified on return by reading — the lead never runs tests or QA scripts
   itself. `code-reviewer`, `qa-inspector`, and
   `security-reviewer` run only when you ask for them — never on the lead's
-  own initiative. Commits happen only when you ask, as a separate worker
-  Git task — never automatically.
+  own initiative. Each finished task is saved as a `wip:` checkpoint commit
+  inside the run's worktree; the single clean commit happens only when you
+  ask, as a separate worker Git task that squash-merges the run's work —
+  never automatically.
 - `/discuss <topic>` — role takeover: act as the discussion partner. Claims
   are grounded before opining, with `explore` and `code-reviewer` dispatched
   only as `discuss-work` directs; it never edits files and hands converged

@@ -14,7 +14,7 @@
       "skill": "discuss-work"
     },
     "worker": {
-      "description": "Worker: implements delegated tasks, owns the pack's Git operations, and verifies before declaring done. Loads the execute-work discipline first, then writes code, runs diagnostics/build/tests, and reports with evidence; loads git-operations before any Git operation (commits in a separate COMMIT task, rebase/squash, history search, worktree lifecycle). Use for any delegated implementation or Git work.",
+      "description": "Worker: implements delegated tasks, owns the pack's Git operations, and verifies before declaring done. Loads the execute-work discipline first, then writes code, runs diagnostics/build/tests, and reports with evidence; loads git-operations before any Git operation (end-of-task wip checkpoint in the run's worktree, squash-merge landing, safe path-scoped reverts, history search, worktree lifecycle). Use for any delegated implementation or Git work.",
       "skill": "execute-work"
     },
     "explore": {

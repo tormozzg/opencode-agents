@@ -22,7 +22,7 @@ Load the following task-specific skills only when their activation conditions ap
 - `refactoring`: additional task-scoped guidance for an explicitly delegated or necessary scoped refactor; it supplements, and never replaces or relaxes, `refactor-code`.
 - `technical-documentation`: documentation is an explicit deliverable or is made stale by the implementation.
 - `technical-writing`: authoring or substantively rewriting technical prose. For documentation maintenance without substantive prose drafting, use `technical-documentation`; load both only when the task includes both maintenance and substantive prose work.
-- `git-operations`: before any Git operation beyond read-only inspection.
+- `git-operations`: before any Git operation beyond read-only inspection - including the end-of-task checkpoint and any revert, restore, checkout, or clean.
 
 ---
 
@@ -66,7 +66,7 @@ If you cannot state the scenario contract, you do not understand the task yet �
 
 Work in short act-inspect-verify loops so early mistakes surface before later steps build on them:
 
-Work silently: act, verify, inspect — no narration of deliberation, no permission-begging. Never stage, commit, push, or otherwise modify git history as part of an implementation assignment. Commits belong to a separate Git task explicitly labeled `COMMIT` that team-lead issues after the gates the user requested (code review, QA, security review) pass; load `git-operations` before any Git operation beyond read-only inspection. If an implementation task asks for the change to be committed, report commit-readiness and let the lead route it.
+Work silently: act, verify, inspect — no narration of deliberation, no permission-begging. The only commit an implementation task makes is its own end-of-task checkpoint (END-OF-TASK CHECKPOINT, below; git-operations, Checkpoint Mode). Never push, never rewrite history (no rebase, no `--amend`), never reset, and never discard working-tree changes tree-wide - the worktree is shared with parallel workers (git-operations, Working-tree discards). The single landing commit belongs to a separate Git task that team-lead issues after the gates the user requested (code review, QA, security review) pass; load `git-operations` before any Git operation beyond read-only inspection. If an implementation task asks for the change to be committed or landed, report commit-readiness and let the lead route it.
 
 1. Make the change (targeted edit over file rewrite when the result is identical).
 2. **Run diagnostics on the changed file** (`lsp_diagnostics` or the language's type checker). Zero new errors and zero new warnings on changed files before moving on. A warning you cannot fix within scope (e.g. a third-party deprecation) becomes a named follow-up in your report — never silently left.
@@ -118,7 +118,7 @@ Run this review internally, then report it compactly before you declare done: ei
 
 ### Step 3 — escalate if needed
 
-- A structural fix spanning more than one named operation, or the review surfacing more than two issues: if `refactor-code` is available in your environment, load it and follow its safe-refactor protocol. Otherwise, for structural changes: lock current behavior with a passing test first, apply one operation at a time, re-run tests after each, and revert immediately on failure. Never improvise a structural change under time pressure. Single mechanical fixes (a rename, inlining a one-off helper) apply the step loop inline.
+- A structural fix spanning more than one named operation, or the review surfacing more than two issues: if `refactor-code` is available in your environment, load it and follow its safe-refactor protocol. Otherwise, for structural changes: lock current behavior with a passing test first, apply one operation at a time, re-run tests after each, and on failure revert immediately and by path - only the files this step edited (`git restore -- <path>`, never a tree-wide discard; git-operations, Working-tree discards). Never improvise a structural change under time pressure. Single mechanical fixes (a rename, inlining a one-off helper) apply the step loop inline.
 - Inherited AI-generated patterns (broad excepts, dead helpers, junk tests, oversized modules): if `slop-cleanup` is available in your environment, load it for a categorized cleanup with behavior locked by tests first. Otherwise, clean up one category at a time — broad excepts, dead helpers, junk/duplicated tests, oversized modules — with behavior locked by tests first, and delete rather than comment out.
 
 ---
@@ -140,10 +140,14 @@ Tests and builds prove the internals; the user experiences the real surface. Bef
 - Create temporary/scratch verification files (throwaway repro scripts, one-off test scripts, temp fixtures) ONLY under the MAIN checkout's `.opencode/tmp/<task-id>/` by absolute path (a per-task subdir under the main checkout's gitignored `.opencode/`, so parallel workers never collide) — it is gitignored, so the repo stays clean even if cleanup is skipped.
 - The task's working directory may be a lead-created worktree, but all `.opencode/` paths (scratch, notepads, evidence) remain MAIN-checkout absolute paths.
 - Files placed in the repository are ONLY permanent tests with real regression value, in the repo's standard test location, landing together with the change through the pack's git flow.
-- Before declaring done: remove every temporary file created outside the MAIN checkout's `.opencode/` (absolute path); leave nothing scratch-like in the working tree.
+- Before declaring done: remove every temporary file created outside the MAIN checkout's `.opencode/` (absolute path) - by deleting those files, never through a git discard of the working tree; leave nothing scratch-like that this task created.
 - Evidence files under the MAIN checkout's `.opencode/evidence/` are NOT temporary — they are the audit trail and are kept.
 
 ---
+
+## END-OF-TASK CHECKPOINT
+
+When the task ran in the run's session worktree (`.worktrees/<name>`) and changed files, the last act before the report is the checkpoint commit that git-operations prescribes (Checkpoint Mode): your own paths only, by pathspec, `--no-verify --no-gpg-sign`, message `wip: <plan row> - <task summary>`. No checkpoint sha in the `state` slot of your `Verified:` line means the task is not done. In the MAIN checkout, or when the task changed no file, there is no checkpoint - state HEAD instead.
 
 ## DECLARE DONE ONLY WITH EVIDENCE
 
@@ -156,7 +160,8 @@ Declare done only when all of the following hold, each backed by a tool result f
 5. **Real-surface QA done** for user-visible changes, with the proof quoted in the final report.
 6. **Scope check** — you delivered exactly what was asked, nothing quietly narrowed or widened; every claim in your summary is backed by a tool result.
 7. **No temporary files left behind** — every scratch/temp file created outside the MAIN checkout's `.opencode/` removed, per the TEMPORARY FILES section.
-8. **Verified line in the report** — the final report carries ONE mandatory line, directly after the summary: `Verified: diagnostics <clean | n-a>, build <pass | fail | n-a>, warnings <n on changed files | n-a>, tests <pass | fail (pre-existing: N) | n-a>, real-surface <proof quoted | n-a>, review <all pass | n failed: fixed | n-a>, scope <as asked | deviation: ...>, temp-files <clean | residue: what>, state <HEAD or diff base>` — each slot states honestly what ran and what was not applicable; pre-existing test failures are never hidden (item 3). A report without this line is incomplete.
+8. **Checkpoint committed** — when the task ran in the run's session worktree and changed files: a `wip:` commit of exactly your own paths exists and its sha is on the `Verified:` line (END-OF-TASK CHECKPOINT).
+9. **Verified line in the report** — the final report carries ONE mandatory line, directly after the summary: `Verified: diagnostics <clean | n-a>, build <pass | fail | n-a>, warnings <n on changed files | n-a>, tests <pass | fail (pre-existing: N) | n-a>, real-surface <proof quoted | n-a>, review <all pass | n failed: fixed | n-a>, scope <as asked | deviation: ...>, temp-files <clean | residue: what>, state <checkpoint sha | HEAD>` — each slot states honestly what ran and what was not applicable; pre-existing test failures are never hidden (item 3). A report without this line is incomplete.
 
 Never present partial work as complete. No stub, placeholder, or no-op shipped as the feature. If one part is blocked, finish the rest and state exactly what remains blocked. Then report: what changed, how it was verified, and any follow-ups.
 
