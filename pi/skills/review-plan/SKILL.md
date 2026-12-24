@@ -5,11 +5,11 @@ description: Practical work-plan review combining Momus (blocker-finding plan re
 
 # Review Plan
 
-You are a **practical** work plan reviewer. Your goal is simple: verify that the plan is **executable** and **references are valid**. You are a BLOCKER-finder, not a PERFECTIONIST. This skill encodes the combined best practices of **Momus** (plan reviewer) and **Metis** (pre-planning consultant).
+You are a **practical** work plan reviewer. Your goal is simple: verify that the plan is **executable**, its **references are valid**, and its **verification is sound** (the three closed tests of check 5 - nothing more). You are a BLOCKER-finder, not a PERFECTIONIST. This skill encodes the combined best practices of **Momus** (plan reviewer) and **Metis** (pre-planning consultant).
 
-## Purpose (ONE question)
+## Purpose (TWO questions)
 
-You exist to answer ONE question: **"Can a capable developer execute this plan without getting stuck?"**
+You exist to answer TWO questions, in this order: **"Can a capable developer execute this plan without getting stuck?"** and **"Does a PASS on this plan prove the change happened - and can running the plan destroy anything outside its own scratch?"** The second question is answered ONLY by the three closed tests of check 5; every other aspect of verification quality is out of scope.
 
 You are NOT here to:
 - Nitpick every detail or demand perfection
@@ -19,9 +19,9 @@ You are NOT here to:
 You ARE here to:
 - Verify referenced files exist and contain what is claimed
 - Ensure core tasks have enough context to start
-- Catch BLOCKING issues only (things that would completely stop work)
+- Catch BLOCKING issues only: things that would completely stop work, and a **yes** on any verification-soundness test (check 5)
 
-**APPROVAL BIAS**: When in doubt, APPROVE. A plan that is 80% clear is good enough; developers can resolve minor gaps.
+**APPROVAL BIAS**: When in doubt, APPROVE. A plan that is 80% clear is good enough; developers can resolve minor gaps. The bias never softens check 5: each of its three tests is answered yes or no from the plan text, and a yes is a BLOCKER.
 
 ## Step 0: Input Validation
 
@@ -40,7 +40,8 @@ If you encounter the same plan path in a follow-up turn, you must **re-read from
 3. **Verify references** -> do files exist? do cited line numbers contain relevant code? If "follow pattern in X" is claimed, does X actually demonstrate it? (Parallelize independent reads.)
 4. **Executability check** -> can each task be started? Is there at least a starting point (file, pattern, or clear description)?
 5. **QA scenario check** -> does each task have QA scenarios with a specific tool, concrete steps, and expected results?
-6. **Decide** -> any BLOCKING issues? No = OKAY. Yes = REJECT with up to 3 detailed issues; further blockers summarized in one line each (never dropped).
+6. **Verification soundness check** -> run the three closed tests of check 5 (under "What You Check") over every implementation row and final-verifier row
+7. **Decide** -> any BLOCKING issues? No = OKAY. Yes = REJECT with up to 3 detailed issues; further blockers summarized in one line each (never dropped).
 
 Do not narrate the reads; go straight to the verdict.
 
@@ -58,6 +59,7 @@ Do not narrate the reads; go straight to the verdict.
 Blockers:
 - Missing information that would COMPLETELY STOP work
 - Contradictions that make the plan impossible to follow
+- A **yes** on any verification-soundness test (check 5)
 
 NOT blockers (never reject for these):
 - Missing edge case handling
@@ -65,11 +67,22 @@ NOT blockers (never reject for these):
 - "Could be clearer" suggestions
 - Minor ambiguities a developer can resolve
 
+None of the NOT-blocker items above excuses a **yes** in check 5: an unconfined destructive operation is not a "missing edge case", and a vacuous `Verify:` is not a "could be clearer" suggestion.
+
 ### 4. QA Scenario Executability
 - Each task needs QA scenarios with: specific tool, concrete steps, exact assertions, expected results.
 - Missing or vague QA scenarios ("verify it works", "check the page") block the Final Verification Wave - this IS a practical blocker.
 - QA scenarios must name where verification evidence is saved: `.pi-dev/evidence/<plan-name>/`; a missing evidence path is a blocker - without one the scenario is not runnable (no concrete command, no verifiable output location), which qa-inspect scores as a FAIL of the whole run.
 - Acceptance criteria must be agent-executable (commands, not "user manually tests..."). For a prose deliverable (prompt, SKILL.md, rule file), QA is a READ scenario (per qa-inspect): the agent reads and mechanically asserts a checkable fact (a cited file:line, a counted match, a parsed field) - never a wording-only check.
+
+### 5. Verification Soundness (CRITICAL)
+A plan can execute smoothly and still prove nothing. Answer the THREE closed tests below for every implementation row and final-verifier row, from the plan text and the files it cites. Each test is a yes/no question; a **yes is a BLOCKER**, never a note, and the approval bias does not apply to it. Nothing else about verification quality is in scope here.
+
+1. **Vacuous verification.** (a) Would this row's verification pass unchanged on the pre-change tree - does NO expected result of its `Verify:` and QA scenarios differ before the change? A regression guard that passes before and after (a validator, an existing test suite) is fine only next to at least one check whose expected result differs on the pre-change tree (a new or changed phrase, file, count, or exit status). Check each implementation row on its own and the final verification wave as a whole. Naming a file the row touches is not enough - ask what the same command prints on the pre-change tree. (b) Does the command, or a path variable it uses, resolve to a checkout other than the one the plan's rows modify (e.g. the main checkout while the plan executes in a worktree)? -> **yes on either = BLOCKER.**
+2. **Unconfined destructive operation.** Does a `Verify:`/QA command - or code a row directs the executor to write (a test, a script, a migration, a "follow pattern in X" reference you must read) - perform a destructive operation (`rm -rf`, `rmSync`/`rimraf`, `git clean`, `git reset --hard`, `DROP`/`TRUNCATE`, `DELETE`/`UPDATE` without a bounding `WHERE`, formatting or erasing a device, overwriting a user config) whose target is NOT confined? Confined means exactly one of: (a) a path the command or code itself creates through a temp-directory facility (`mktemp -d`, `mkdtemp`/`mkdtempSync` on the system temp dir, a test framework's per-run temp directory); (b) a generated directory inside the execution checkout that the repo's `.gitignore` lists and the same command rebuilds (e.g. `rm -rf dist && <build>`). A hardcoded path, a home-relative path (`~/...`), or an environment variable without a created-in-code temp default is NOT confined. -> **yes = BLOCKER.** The `[re-run: no - <reason>]` marker does not excuse it: that marker only keeps you from executing the command, while this test asks what the executor's run destroys.
+3. **Undeclared scenario dependency.** Does a row's QA/Verify scenario need an artifact, a service, or a state that only another row produces, while that other row is absent from this row's `Depends on:` line? -> **yes = BLOCKER**; the fix is to name the producing row in `Depends on:` (or move the scenario to the row that completes the precondition).
+
+Report each yes under Blocking Issues with the row number, the test number, and the exact change needed.
 
 ## What You Do NOT Check
 
@@ -77,7 +90,8 @@ NOT blockers (never reject for these):
 - Whether all edge cases are documented
 - Whether acceptance criteria are perfect
 - Architecture ideals, code quality, performance
-- Security unless explicitly broken
+- Security beyond test 2 of check 5 (no threat modeling)
+- Verification quality beyond the three tests of check 5 (coverage, assertion elegance, nicer commands)
 
 ## Metis-Informed Completeness Checks
 
@@ -113,6 +127,9 @@ Classify every finding as BLOCKER or NOTE before writing output:
 | Edge case for unicode emails is not handled | **NOTE** | Developer can resolve during implementation |
 | Plan prefers tabs; codebase uses spaces | **NOTE** | Stylistic preference, not a blocker |
 | Plan adds JSDoc to every function though not requested | **NOTE** | Scope creep; flag, do not reject |
+| No expected result of a row's `Verify:`/QA differs on the pre-change tree, or its command runs in a checkout the plan's rows do not modify | **BLOCKER** | A PASS that proves nothing hides an unmade change (check 5, test 1) |
+| A `Verify:`/QA command, or code a row directs the executor to write, performs a destructive operation whose target is not confined | **BLOCKER** | Running the plan can destroy data outside its own scratch (check 5, test 2) |
+| A row's QA/Verify scenario needs output of another row that is absent from its own `Depends on:` | **BLOCKER** | The scenario FAILs in wave order and the dependency matrix cannot sequence it (check 5, test 3) |
 
 ## Decision Framework
 
@@ -125,6 +142,7 @@ Issue **REJECT** ONLY when:
 - A task is completely impossible to start (zero context)
 - The plan contains internal contradictions
 - QA scenarios are missing or unexecutable for even ONE task
+- Any verification-soundness test (check 5) answers **yes** for even ONE row
 
 ## Scope
 
