@@ -5,8 +5,6 @@
 Installable OpenCode pack: 10 agents in `agents/*.md` plus 22 skills in `skills/<name>/SKILL.md`, installed into
 the OpenCode config dir by `install.sh`. Verification tooling: `scripts/validate-pack.sh` (structure) and
 `scripts/test-install.sh` (installer lifecycle), both also run by CI in `.github/workflows/pack-validation.yml`.
-The same pack also ships as a pi-harness edition under `pi/` (pi-subagents agent definitions, the same 22
-skills re-targeted, prompts, the `pi-dev-guard` extension, its own installer) — see `pi/README.md`.
 
 | Agent (`agents/*.md`) | Mode | Skill (`skills/*/SKILL.md`) |
 |---|---|---|
@@ -44,9 +42,6 @@ Adding, renaming, or removing an agent or skill must touch every place that enco
    records a manifest; the uninstaller removes exactly that manifest. Only `--purge-foundation-ai` hardcodes names.
 6. `README.md` and this file — the tables and quoted descriptions.
 7. `SOURCE_MANIFEST.md` — the inventory rows for `source-snapshot/`.
-8. The pi edition mirror of the same roster: `pi/agents/*.md` / `pi/skills/*/SKILL.md` (descriptions must stay
-   equal to the root ones after the `.opencode/` → `.pi-dev/` substitution), the guard's policy map in
-   `pi/extensions/pi-dev-guard/index.ts`, `pi/settings.json`, and `pi/scripts/validate-pack.sh`.
 
 ## Agent file structure
 
