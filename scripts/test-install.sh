@@ -43,15 +43,15 @@ FRESH="$TMP/fresh"
 bash "$INSTALL" --yes --config-dir "$FRESH" > "$TMP/fresh.log" || fail "fresh install failed"
 [[ "$(find "$FRESH/agents" -maxdepth 1 -name '*.md' -type f | wc -l | tr -d ' ')" == "10" ]] \
   || fail "expected 10 agent files after fresh install"
-[[ "$(find "$FRESH/skills" -mindepth 1 -maxdepth 1 -type d | wc -l | tr -d ' ')" == "22" ]] \
-  || fail "expected 22 skill directories after fresh install"
+[[ "$(find "$FRESH/skills" -mindepth 1 -maxdepth 1 -type d | wc -l | tr -d ' ')" == "23" ]] \
+  || fail "expected 23 skill directories after fresh install"
 [[ ! -e "$FRESH/opencode.jsonc" && ! -e "$FRESH/opencode.json" ]] \
   || fail "fresh install created a config file"
 cmp -s "$FRESH/.opencode-subagents-state/snippet.json" "$SNIPPET" \
   || fail "installer state does not hold an exact snippet copy"
 [[ -z "$(find "$FRESH" -name '*foundation-ai*')" ]] || fail "a .foundation-ai* path was created"
 [[ -z "$(find "$FRESH" -name '.opencode-subagents-stage-*')" ]] || fail "stage directory left behind"
-echo "PASS: fresh install: 10 agents, 22 skills, no config touched, snippet recorded, no foundation-ai leftovers"
+echo "PASS: fresh install: 10 agents, 23 skills, no config touched, snippet recorded, no foundation-ai leftovers"
 
 bash "$UNINSTALL" --yes --config-dir "$FRESH" > "$TMP/fresh-uninstall.log" || fail "fresh uninstall failed"
 [[ -z "$(find "$FRESH/agents" -name '*.md' -type f 2>/dev/null)" ]] || fail "managed agent remained after uninstall"
@@ -194,6 +194,7 @@ cmp -s "$CONFIG/opencode.jsonc" "$TMP/lifecycle.config-seed" \
 [[ -f "$CONFIG/skills/backend-engineering/SKILL.md" ]] || fail "backend-engineering skill not installed"
 [[ -f "$CONFIG/skills/security-review/SKILL.md" ]] || fail "security-review skill not installed"
 [[ -f "$CONFIG/skills/technical-writing/SKILL.md" ]] || fail "technical-writing skill not installed"
+[[ -f "$CONFIG/skills/grill-me/SKILL.md" ]] || fail "grill-me skill not installed"
 [[ "$(cat "$CONFIG/agents/my-agent.md")" == "my-agent" ]] || fail "unrelated agent was changed"
 
 bash "$INSTALL" --yes --config-dir "$CONFIG" > /dev/null || fail "lifecycle reinstall failed"
@@ -488,7 +489,7 @@ assert "default_agent" not in cfg, "old-pack default_agent remained"
 assert cfg.get("subagent_depth") == 2, "subagent_depth was removed"
 paths = (cfg.get("skills") or {}).get("paths") or []
 assert sum(1 for p in paths if p.endswith("plan-validation/SKILL.md")) == 0, "old-pack path remained"
-assert len(paths) == 22, f"expected 22 skills.paths entries after purge, got {len(paths)}"
+assert len(paths) == 23, f"expected 23 skills.paths entries after purge, got {len(paths)}"
 PY
 echo "PASS: purge flag usage-checked; a purge run leaves the installed lean pack fully intact"
 

@@ -97,7 +97,7 @@ jobs:
       - name: Verify resolved project configuration
         run: |
           opencode debug config > "$RUNNER_TEMP/resolved-config.json"
-          jq -e '(.agent | keys | length) == 10 and (.skills.paths | length) == 22' "$RUNNER_TEMP/resolved-config.json"
+          jq -e '(.agent | keys | length) == 10 and (.skills.paths | length) == 23' "$RUNNER_TEMP/resolved-config.json"
           jq -e '.agent | has("planner") and has("team-lead") and has("discuss") and has("security-reviewer") and has("worker") and has("explore") and has("architect") and has("plan-reviewer") and has("code-reviewer") and has("qa-inspector")' "$RUNNER_TEMP/resolved-config.json"
       - name: Verify global installer and global agent discovery
         run: |
@@ -110,5 +110,5 @@ jobs:
           grep -q '^planner (primary)$' "$RUNNER_TEMP/global-agents.txt"
           grep -q '^team-lead (primary)$' "$RUNNER_TEMP/global-agents.txt"
           HOME="$GLOBAL_HOME" XDG_CONFIG_HOME="$GLOBAL_HOME/.config" opencode debug config > "$RUNNER_TEMP/global-config.json"
-          jq -e '(.agent | keys | length) == 10 and (.skills.paths | length) == 22' "$RUNNER_TEMP/global-config.json"
+          jq -e '(.agent | keys | length) == 10 and (.skills.paths | length) == 23' "$RUNNER_TEMP/global-config.json"
           HOME="$GLOBAL_HOME" bash "$GITHUB_WORKSPACE/uninstall.sh" --yes

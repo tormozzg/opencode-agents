@@ -60,7 +60,7 @@ The pinned OpenCode 1.19.0 CLI smoke test in `.github/workflows/pack-validation.
 5. `team-lead` can dispatch only its five allowed children.
 6. `discuss` can dispatch only `explore` and `code-reviewer`.
 7. `security-reviewer` and all other subagents have no Task children.
-8. All 22 skills are discoverable and load by exact name.
+8. All 23 skills are discoverable and load by exact name.
 9. Invalid or disallowed dispatches are rejected by the runtime, not merely discouraged by prompts.
 
 Do not mark OpenCode 1.19 compatibility as fully verified until this runtime checklist passes.

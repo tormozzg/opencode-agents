@@ -1,7 +1,7 @@
 # OpenCode Subagents Pack
 
 A self-contained pack for [OpenCode](https://opencode.ai) that adds ten
-focused agents and 22 skills. The pack only registers agents and skills — it
+focused agents and 23 skills. The pack only registers agents and skills — it
 does not modify anything else in your config, and nothing auto-runs. Every
 plan and every code change stays under your explicit control.
 
@@ -70,6 +70,9 @@ demand by the worker:
   (architect), `review-plan` (plan-reviewer), `review-code` (code-reviewer),
   `qa-inspect` (qa-inspector).
 - Worker's second skill: `git-operations` — loaded before any Git operation.
+- Discuss's trigger skill: `grill-me` — the `discuss` agent loads it when a
+  message uses "grill", «прогриллить», or «прожарить» (any word form), and
+  runs the grill session's question rounds until the frontier is empty.
 - Companion (11), loaded on demand per the activation list in `execute-work`:
   `code-idiom`, `refactor-code`, `refactoring`, `slop-cleanup`,
   `backend-engineering`, `backend-api-design`, `database-engineering`,
@@ -89,7 +92,7 @@ config directory. The uninstaller accepts the same flags.
 
 What the installer does:
 
-- Copies the 10 agent files to `<config-dir>/agents/` and the 22 skill
+- Copies the 10 agent files to `<config-dir>/agents/` and the 23 skill
   directories to `<config-dir>/skills/` (transactionally: collision-checked,
   staged, backed up, and rolled back completely on any failure).
 - Copies `opencode.jsonc.snippet` to
@@ -165,6 +168,7 @@ roster consistency invariant are documented in `AGENTS.md`.
 The active pack is derived from the upstream tree preserved under
 `source-snapshot/` (inventory: `SOURCE_MANIFEST.md`). Skills were kept
 verbatim where possible, adapted where the roster changed, and extended with
-new task-scoped disciplines; agents gained explicit frontmatter permission
+new task-scoped disciplines plus the `grill-me` port (upstream: Matt Pocock's
+`grilling`); agents gained explicit frontmatter permission
 blocks and the installer/uninstaller were hardened. The per-file breakdown —
 unchanged / adapted / new, with what changed — is in `SOURCE_AUDIT.md`.

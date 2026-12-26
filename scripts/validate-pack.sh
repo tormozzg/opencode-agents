@@ -28,11 +28,11 @@ snapshot_agent_count="$(find "$SNAPSHOT/agents" -maxdepth 1 -type f | wc -l | tr
 snapshot_skill_count="$(find "$SNAPSHOT/skills" -mindepth 1 -maxdepth 1 -type d | wc -l | tr -d ' ')"
 
 [[ "$agent_count" == "10" ]] || fail "expected 10 agents, found $agent_count"
-[[ "$skill_dir_count" == "22" ]] || fail "expected 22 skill directories, found $skill_dir_count"
-[[ "$skill_count" == "22" ]] || fail "expected 22 skills with SKILL.md, found $skill_count"
+[[ "$skill_dir_count" == "23" ]] || fail "expected 23 skill directories, found $skill_dir_count"
+[[ "$skill_count" == "23" ]] || fail "expected 23 skills with SKILL.md, found $skill_count"
 [[ "$snapshot_agent_count" == "10" ]] || fail "expected 10 snapshot agents, found $snapshot_agent_count"
 [[ "$snapshot_skill_count" == "13" ]] || fail "expected 13 snapshot skill directories, found $snapshot_skill_count"
-pass "counts: 10 agents, 22 skills, 10 snapshot agents, 13 snapshot skills"
+pass "counts: 10 agents, 23 skills, 10 snapshot agents, 13 snapshot skills"
 
 # Requires python3 with PyYAML; the snapshot check additionally requires git.
 python3 - "$ROOT" <<'PY'

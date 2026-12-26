@@ -32,7 +32,7 @@ The upstream installer's risks, as identified at audit time, are all addressed i
 
 ## 4. The active pack vs the snapshot
 
-### Skills (22 active, 13 in snapshot)
+### Skills (23 active, 13 in snapshot)
 
 **Unchanged from snapshot (1)** — byte-identical (verified with `cmp` against `source-snapshot/`):
 `code-idiom`.
@@ -51,8 +51,9 @@ The upstream installer's risks, as identified at audit time, are all addressed i
 - `refactor-code`: step-loop reverts are path-scoped (the files the step edited, never a tree-wide discard); the old "never stages or commits" rule now defers to the end-of-task `wip:` checkpoint of `git-operations`.
 - `slop-cleanup`: a reverted cleanup pass is reverted by path, never tree-wide.
 
-**New in this pack (10)** — and where they were ported from:
+**New in this pack (11)** — and where they were ported from:
 
+- `grill-me`: ported from upstream `skills/productivity/grilling/SKILL.md` at https://github.com/mattpocock/skills, commit `1fffdf0c54d934d4cde43044cdf7477ec5284dfd` (MIT, © Matt Pocock) (2026-12-26) - the `discuss` agent's trigger skill, loaded when a message uses "grill", «прогриллить», or «прожарить» in any word form; three changes only: frontmatter `name: grill-me` with a description naming `discuss` and the trigger list, and the fact-finding sentence dispatches the `explore` sub-agent (a fresh context window) instead of a generic sub-agent; everything else verbatim; `discuss-work` routes the triggers at its start gate and exempts grill rounds from its converge-or-fork rule.
 - `git-operations`: replaces the snapshot's git skill; ported and adapted from `source-snapshot/skills/git-master/SKILL.md` — no longer a dispatchable agent's skill (the worker's own skill), with the ask-gate rewritten around two commit kinds - the per-task `wip:` checkpoint (Checkpoint Mode) and the single squash-merge landing (Landing) - plus new "Worktree operations", "Exact-candidate commit check", and "Working-tree discards in a shared worktree" sections; landing re-targeted to the final branch `<type>/<description>` created from `main` (stop-and-ask when it already exists), commit template extended with an optional `(<scope>)` and an optional `Closes #<issue-id>` footer, and a request-only "Publish (push + pull request)" section added under the standing push rule (2026-12-26).
 - `security-review`: ported from the previous Foundation AI pack's skill of the same name and re-targeted to an on-demand `security-reviewer`: the mandatory risk triggers became a coverage guide (the review runs only when the user asks), reporting goes to team-lead or the user, commit-gate semantics (Critical/High block, Medium needs a fix or explicit risk acceptance) are stated for delegated runs, and fixes are implemented by the worker.
 - Eight task-scoped companion skills ported from the previous Foundation AI pack, with Foundation role names removed (generic "task-scoped"/worker phrasing, escalation routed to team-lead, integration sections dropped): `backend-engineering`, `backend-api-design`, `database-engineering`, `frontend-engineering`, `performance-optimization`, `refactoring`, `technical-documentation`, `technical-writing`.
@@ -68,7 +69,7 @@ The upstream installer's risks, as identified at audit time, are all addressed i
 
 - `install.sh`: rewritten as the staged transactional installer described in §3 (hands-off about the config: `opencode.jsonc.snippet` is copied into the state dir for manual merging; no python3 dependency).
 - `uninstall.sh`: rewritten as the manifest-driven uninstaller with a preservation archive and rollback (the config is never modified), plus the `--purge-foundation-ai` fallback for the previous pack's leftovers.
-- `opencode.jsonc.snippet`: re-targeted to the 10-agent roster and 22 `skills.paths` entries; no `default_agent` or `subagent_depth`.
+- `opencode.jsonc.snippet`: re-targeted to the 10-agent roster and 23 `skills.paths` entries; no `default_agent` or `subagent_depth`.
 - `README.md`, `AGENTS.md`, `OPENCODE_1_19_COMPATIBILITY.md`, `SOURCE_AUDIT.md`: rewritten for the lean pack.
 
 ## 5. Verification status
