@@ -32,7 +32,7 @@ The upstream installer's risks, as identified at audit time, are all addressed i
 
 ## 4. The active pack vs the snapshot
 
-### Skills (23 active, 13 in snapshot)
+### Skills (25 active, 13 in snapshot)
 
 **Unchanged from snapshot (1)** — byte-identical (verified with `cmp` against `source-snapshot/`):
 `code-idiom`.
@@ -46,17 +46,19 @@ The upstream installer's risks, as identified at audit time, are all addressed i
 - `research-topic`: stance reworked from "evidence-demander" (hostile framing) to "evidence-first" — claims are hypotheses to verify, unverified claims are labeled as such; description updated to match; the evidence file is a durable draft written as you go (2026-12-23) - opened before the first wave with a self-describing `Status: draft` line and the TASK, extended after every wave, and set to `complete` at the end; an interrupted run's draft is resumed in place by the next dispatch of the same TASK instead of being restarted or replaced by a new file.
 - `review-code`: plan path under `.opencode/plans/`; expanded checklist — intent-and-scope first, deeper correctness coverage (failure paths, idempotency, N+1/unbounded work), security check cross-references the on-demand `security-reviewer`, data-and-migrations check, ~400-changed-line review-depth guidance with explicit disclosure; no agent spawning; verification status-line vocabulary expanded (`pass`/`fail`/`partial`/`blocked`/`n-a` with reasons).
 - `review-plan`: plan path under `.opencode/plans/`; executor vocabulary updated; `plan` → `planner` reference; notes disposition made explicit — a note is never a revision trigger, and the `[OKAY]` report carries a `Next` line telling the planner to hand off without edits; three verification-soundness blocker classes added as a closed check (vacuous or wrong-checkout `Verify:`/QA, unconfined destructive operation, undeclared scenario dependency) (2026-12-24).
-- `discuss-work`: `plan` → `planner` (description, routing, ledger rules); the never-dispatch list drops the git agent and adds `security-reviewer`.
+- `discuss-work`: `plan` → `planner` (description, routing, ledger rules — since moved to `write-note`); the never-dispatch list drops the git agent and adds `security-reviewer`; the discussion conductor extended with the exit skills — two exit skills (`write-issue`, `write-note`) that the conductor loads only on the user's request, a start gate of four modes (discussion topic, directive, status/opinion question, issue or note request), and the ledger section renamed to `## Note (on demand)` (2026-12-26).
 - `architect-work`: `plan` → `planner` (identity and dispatch description); the doc is a durable draft written as you go (2026-12-23) - created before step 1 with `Status: draft`, extended after every step with the step counter in its `Status` line, and set to `proposed` only at the end of step 6; an interrupted run's `draft` is resumed in place by the next dispatch - the one exception to the never-edit-an-earlier-doc rule - instead of being restarted or superseded.
 - `refactor-code`: step-loop reverts are path-scoped (the files the step edited, never a tree-wide discard); the old "never stages or commits" rule now defers to the end-of-task `wip:` checkpoint of `git-operations`.
 - `slop-cleanup`: a reverted cleanup pass is reverted by path, never tree-wide.
 
-**New in this pack (11)** — and where they were ported from:
+**New in this pack (13)** — and where they were ported from:
 
 - `grill-me`: ported from upstream `skills/productivity/grilling/SKILL.md` at https://github.com/mattpocock/skills, commit `1fffdf0c54d934d4cde43044cdf7477ec5284dfd` (MIT, © Matt Pocock) (2026-12-26) - the `discuss` agent's trigger skill, loaded when a message uses "grill", «прогриллить», or «прожарить» in any word form; three changes only: frontmatter `name: grill-me` with a description naming `discuss` and the trigger list, and the fact-finding sentence dispatches the `explore` sub-agent (a fresh context window) instead of a generic sub-agent; everything else verbatim; `discuss-work` routes the triggers at its start gate and exempts grill rounds from its converge-or-fork rule.
 - `git-operations`: replaces the snapshot's git skill; ported and adapted from `source-snapshot/skills/git-master/SKILL.md` — no longer a dispatchable agent's skill (the worker's own skill), with the ask-gate rewritten around two commit kinds - the per-task `wip:` checkpoint (Checkpoint Mode) and the single squash-merge landing (Landing) - plus new "Worktree operations", "Exact-candidate commit check", and "Working-tree discards in a shared worktree" sections; landing re-targeted to the final branch `<type>/<description>` created from `main` (stop-and-ask when it already exists), commit template extended with an optional `(<scope>)` and an optional `Closes #<issue-id>` footer, and a request-only "Publish (push + pull request)" section added under the standing push rule (2026-12-26).
 - `security-review`: ported from the previous Foundation AI pack's skill of the same name and re-targeted to an on-demand `security-reviewer`: the mandatory risk triggers became a coverage guide (the review runs only when the user asks), reporting goes to team-lead or the user, commit-gate semantics (Critical/High block, Medium needs a fix or explicit risk acceptance) are stated for delegated runs, and fixes are implemented by the worker.
 - Eight task-scoped companion skills ported from the previous Foundation AI pack, with Foundation role names removed (generic "task-scoped"/worker phrasing, escalation routed to team-lead, integration sections dropped): `backend-engineering`, `backend-api-design`, `database-engineering`, `frontend-engineering`, `performance-optimization`, `refactoring`, `technical-documentation`, `technical-writing`.
+- `write-issue`: new in this pack — the `discuss` agent's exit skill: on the user's explicit request, turns the converged discussion outcome into a tracker issue; loaded only through `discuss-work` (2026-12-26).
+- `write-note`: new in this pack — the `discuss` agent's exit skill: on the user's explicit request, records the discussion outcome into the discussion ledger; loaded only through `discuss-work` (2026-12-26).
 
 ### Agents (10 active, 10 in snapshot)
 
@@ -69,7 +71,7 @@ The upstream installer's risks, as identified at audit time, are all addressed i
 
 - `install.sh`: rewritten as the staged transactional installer described in §3 (hands-off about the config: `opencode.jsonc.snippet` is copied into the state dir for manual merging; no python3 dependency).
 - `uninstall.sh`: rewritten as the manifest-driven uninstaller with a preservation archive and rollback (the config is never modified), plus the `--purge-foundation-ai` fallback for the previous pack's leftovers.
-- `opencode.jsonc.snippet`: re-targeted to the 10-agent roster and 23 `skills.paths` entries; no `default_agent` or `subagent_depth`.
+- `opencode.jsonc.snippet`: re-targeted to the 10-agent roster and 25 `skills.paths` entries; no `default_agent` or `subagent_depth`.
 - `README.md`, `AGENTS.md`, `OPENCODE_1_19_COMPATIBILITY.md`, `SOURCE_AUDIT.md`: rewritten for the lean pack.
 
 ## 5. Verification status

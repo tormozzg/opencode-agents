@@ -4,7 +4,7 @@
 # Installs (into <config-dir>, the OpenCode config directory; by default
 # ~/.config/opencode, override with --config-dir <path>):
 #   - 10 agent files from ./agents/*.md    -> <config-dir>/agents/
-#   - 22 skill directories from ./skills/* -> <config-dir>/skills/
+#   - 25 skill directories from ./skills/* -> <config-dir>/skills/
 #   - Copies ./opencode.jsonc.snippet (pure JSON) to
 #     <config-dir>/.opencode-subagents-state/snippet.json for reference.
 #

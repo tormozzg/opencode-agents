@@ -1,7 +1,7 @@
 # OpenCode Subagents Pack
 
 A self-contained pack for [OpenCode](https://opencode.ai) that adds ten
-focused agents and 23 skills. The pack only registers agents and skills — it
+focused agents and 25 skills. The pack only registers agents and skills — it
 does not modify anything else in your config, and nothing auto-runs. Every
 plan and every code change stays under your explicit control.
 
@@ -28,9 +28,12 @@ Three flows, all started by you:
    worktree; the single clean commit happens only when you ask, as a separate
    `worker` Git task that squash-merges the run's work — never
    automatically.
-3. **Thinking.** Select `discuss` to talk through a design or pressure-test
-   an idea (it grounds the debate via `@explore` and `@code-reviewer` and
-   never edits files), then hand the outcome to `planner`.
+3. **Thinking.** Select `discuss` to talk through a proposed change — a
+   feature, a bug, a refactor, a chore — or pressure-test an idea (it
+   grounds the debate via `@explore` and `@code-reviewer` and never edits
+   project files), then hand the outcome to `planner`; only when you ask,
+   it also files a tracker issue (`write-issue`) or saves the discussion
+   as a note (`write-note`).
 
 `code-reviewer`, `qa-inspector`, and `security-reviewer` run strictly on
 demand: invoke them directly (`@code-reviewer`, `@qa-inspector`, or the
@@ -46,7 +49,7 @@ findings need a fix or your explicit risk acceptance.
 |---|---|---|---|
 | `planner` | primary | high | "Planner: the pack's planner - turns a request into ONE brief, decision-complete work plan: bounded size, dependency-annotated task rows, resolved defaults recorded in the plan, acceptance criteria the executor can run. Explores before asking, delegates research to explore only, consults architect for complex designs, never dispatches worker, never implements, never starts execution. Runs a mandatory plan-reviewer audit of the written plan before handoff. Use for planning, designing, or breaking down work." |
 | `team-lead` | primary | high | "Team Lead: orchestrates execution of a plan or direct task by delegating everything. Loads the lead-work skill first, routes unclear topics to explore and ready work to worker, verifies every claim, dispatches @code-reviewer, @qa-inspector, and @security-reviewer only when you ask, never writes code. Use for running a plan, coordinating waves, or driving work to completion." |
-| `discuss` | all | high | "Discuss: a discussion partner that debates code and improvement proposals - grounds the dialogue in facts via @explore and @code-reviewer, critiques constructively, and hands converged outcomes to planner or team-lead. Never edits project files, never builds plans. Use for talking through designs, weighing alternatives, or pressure-testing an idea before planning." |
+| `discuss` | all | high | "Discuss: a discussion partner that debates any proposed change - a feature, a bug, a refactor, a chore - grounds the dialogue in facts via @explore and @code-reviewer, critiques constructively, and exits, only on request, through write-issue (a tracker issue) or write-note (the discussion ledger), or hands converged outcomes to planner or team-lead. Never edits project files, never builds plans. Use for talking through a change, weighing alternatives, or pressure-testing an idea before planning." |
 | `security-reviewer` | all | low | "Security reviewer: independent, on-demand security review of a change, branch, or module - threat modeling and evidence-backed findings by severity, never fixes code and never accepts risk. Runs only when the user asks: select it directly, or ask team-lead to dispatch it before a commit. Loads the security-review skill first." |
 | `explore` | subagent | low | "Explore: investigates a topic across code, docs, and the web with an evidence-first stance. Cites every claim, returns numbered concise findings. Use for research, fact-finding, or grounding decisions." |
 | `worker` | subagent | low | "Worker: implements delegated tasks, owns the pack's Git operations, and verifies before declaring done. Loads the execute-work discipline first, then writes code, runs diagnostics/build/tests, and reports with evidence; loads git-operations before any Git operation (end-of-task wip checkpoint in the run's worktree, squash-merge landing, safe path-scoped reverts, history search, worktree lifecycle). Use for any delegated implementation or Git work." |
@@ -62,7 +65,8 @@ message; subagents are spawned by the primaries, or invoked directly with
 ## Skills
 
 Each agent loads one paired skill on first action; the rest are loaded on
-demand by the worker:
+demand — by the worker via its skills, and by the `discuss` agent via
+`discuss-work`:
 
 - Paired (10): `plan-work` (planner), `lead-work` (team-lead),
   `discuss-work` (discuss), `security-review` (security-reviewer),
@@ -73,6 +77,8 @@ demand by the worker:
 - Discuss's trigger skill: `grill-me` — the `discuss` agent loads it when a
   message uses "grill", «прогриллить», or «прожарить» (any word form), and
   runs the grill session's question rounds until the frontier is empty.
+- Discuss's exit skills: `write-issue`, `write-note` — loaded only on the
+  user's request.
 - Companion (11), loaded on demand per the activation list in `execute-work`:
   `code-idiom`, `refactor-code`, `refactoring`, `slop-cleanup`,
   `backend-engineering`, `backend-api-design`, `database-engineering`,
@@ -92,7 +98,7 @@ config directory. The uninstaller accepts the same flags.
 
 What the installer does:
 
-- Copies the 10 agent files to `<config-dir>/agents/` and the 23 skill
+- Copies the 10 agent files to `<config-dir>/agents/` and the 25 skill
   directories to `<config-dir>/skills/` (transactionally: collision-checked,
   staged, backed up, and rolled back completely on any failure).
 - Copies `opencode.jsonc.snippet` to
@@ -168,7 +174,8 @@ roster consistency invariant are documented in `AGENTS.md`.
 The active pack is derived from the upstream tree preserved under
 `source-snapshot/` (inventory: `SOURCE_MANIFEST.md`). Skills were kept
 verbatim where possible, adapted where the roster changed, and extended with
-new task-scoped disciplines plus the `grill-me` port (upstream: Matt Pocock's
+new task-scoped disciplines, the `discuss` exit skills (`write-issue`,
+`write-note`), plus the `grill-me` port (upstream: Matt Pocock's
 `grilling`); agents gained explicit frontmatter permission
 blocks and the installer/uninstaller were hardened. The per-file breakdown —
 unchanged / adapted / new, with what changed — is in `SOURCE_AUDIT.md`.

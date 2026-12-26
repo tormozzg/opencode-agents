@@ -6,7 +6,7 @@
 #   bash uninstall.sh [--yes] [--config-dir PATH]
 #     Undoes what install.sh did:
 #     - Removes exactly the files/directories listed in the pack's manifest
-#       (10 agent files, 22 skill directories) and restores previously
+#       (10 agent files, 25 skill directories) and restores previously
 #       existing originals from the recorded backup directory.
 #     - Never touches your OpenCode config file (the installer never modified
 #       it either): any agent.<name> entries and skills.paths entries you

@@ -2,7 +2,7 @@
 
 ## What this repo is
 
-Installable OpenCode pack: 10 agents in `agents/*.md` plus 23 skills in `skills/<name>/SKILL.md`, installed into
+Installable OpenCode pack: 10 agents in `agents/*.md` plus 25 skills in `skills/<name>/SKILL.md`, installed into
 the OpenCode config dir by `install.sh`. Verification tooling: `scripts/validate-pack.sh` (structure) and
 `scripts/test-install.sh` (installer lifecycle), both also run by CI in `.github/workflows/pack-validation.yml`.
 
@@ -23,13 +23,15 @@ Primary agents are `planner` and `team-lead` — select one as the active agent;
 agents are `discuss` and `security-reviewer` — user-selectable and spawnable (team-lead's allowlist includes
 both; `security-reviewer` only ever runs on the user's explicit request). The rest are subagents (`@worker`, …).
 
-The other **13** skills have no agent of their own: `git-operations` (the worker's second skill, loaded before
+The other **15** skills have no agent of their own: `git-operations` (the worker's second skill, loaded before
 any Git operation beyond read-only inspection), `grill-me` (the `discuss` agent's trigger skill — loaded when a
 message uses "grill", «прогриллить», or «прожарить» in any word form; runs grill question rounds until the
-frontier is empty) and 11 companions the worker loads on demand as `skills/execute-work/SKILL.md` directs (its activation list, the
-Phase 0 `code-idiom` load, the post-write `slop-cleanup` step) — `code-idiom`, `refactor-code`, `refactoring`,
-`slop-cleanup`, `backend-engineering`, `backend-api-design`, `database-engineering`, `frontend-engineering`,
-`performance-optimization`, `technical-documentation`, `technical-writing`.
+frontier is empty), `write-issue` and `write-note` (the `discuss` agent's exit skills — loaded only on the
+user's request through `discuss-work`) and 11 companions the worker loads on demand as
+`skills/execute-work/SKILL.md` directs (its activation list, the Phase 0 `code-idiom` load, the post-write
+`slop-cleanup` step) — `code-idiom`, `refactor-code`, `refactoring`, `slop-cleanup`, `backend-engineering`,
+`backend-api-design`, `database-engineering`, `frontend-engineering`, `performance-optimization`,
+`technical-documentation`, `technical-writing`.
 
 ## Consistency invariant
 
@@ -39,7 +41,7 @@ Adding, renaming, or removing an agent or skill must touch every place that enco
 2. `skills/<name>/SKILL.md` — frontmatter `name` (must equal the directory).
 3. `opencode.jsonc.snippet` — the `agent.<name>` entry plus the matching `skills.paths` entry.
 4. `scripts/validate-pack.sh` — the exact-values `expected` table (each agent's mode, variant, task allowlist,
-   edit rule) and the 10/23 count assertions.
+   edit rule) and the 10/25 count assertions.
 5. `install.sh` / `uninstall.sh` — no lean-pack name lists: the installer globs `agents/*.md` and `skills/*` and
    records a manifest; the uninstaller removes exactly that manifest. Only `--purge-foundation-ai` hardcodes names.
 6. `README.md` and this file — the tables and quoted descriptions.
