@@ -9,18 +9,6 @@ Requires OpenCode **1.19.x** (the V1 configuration and Task tool — not
 OpenCode 2.x syntax). See `OPENCODE_1_19_COMPATIBILITY.md` for the exact
 contract.
 
-## The pi edition
-
-The `pi/` subtree contains the same pack adapted to the
-[pi coding agent](https://docs.pi.dev) harness and its `pi-subagents`
-extension: the same 10 agents and 22 skills expressed as pi-subagents
-definitions, four prompt templates (`/plan`, `/lead`, `/discuss`,
-`/security`), a write-scope guard extension, and its own transactional
-installer. See `pi/README.md` for the pi-specific install, flags, and flows.
-The OpenCode edition remains the root pack — `agents/`, `skills/`, and the
-installers here — and each edition validates itself
-(`scripts/validate-pack.sh`, `pi/scripts/validate-pack.sh`).
-
 ## How the pack is used
 
 Three flows, all started by you:
