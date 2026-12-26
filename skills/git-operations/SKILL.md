@@ -69,14 +69,18 @@ Commit only the user's requested changes. Preserve unrelated dirty work. In the 
 Every commit message follows this fixed format:
 
 ```
-<type>: <short description>
+<type>(<scope>): <short description>
 
 <short body>
+
+<footer>
 ```
 
 - `<type>` is exactly one of: `feat`, `fix`, `chore`, `docs`, `refactor`, `cicd`, `test`. Use these exact spellings — no `refactoring` or `ci`. If none fits the change, pick the closest one.
+- `(<scope>)` is optional; when present it follows the type in parentheses with no spaces — omitted entirely (with its parentheses) when the change has no natural scope.
 - `<short description>` is at most 100 characters.
 - One blank line, then `<short body>`: a more detailed but still brief description, without deep details.
+- `<footer>` is optional; when the commit closes tracked issues, it comes after another blank line with one `Closes #<issue-id>` line per issue.
 - The template fixes the format only. Write the message text in the repo's or user's dominant language.
 
 Grouping rules:
@@ -154,22 +158,31 @@ The worker owns the worktree operations delegated to it. team-lead creates the s
 
 ## Landing (squash merge)
 
-Landing turns the run's checkpoints into ONE commit on the target branch. It is a separate Git task that team-lead dispatches only when the user asks, after every requested gate passed on the frozen candidate. The history of the worktree's branch is never rewritten: the checkpoints stay on it as the recovery record.
+Landing turns the run's checkpoints into ONE commit on the final branch. It is a separate Git task that team-lead dispatches only when the user asks, after every requested gate passed on the frozen candidate. The history of the worktree's branch is never rewritten: the checkpoints stay on it as the recovery record, and the `wt/<name>` branch itself is never pushed.
 
-The dispatch names the reviewed candidate: the worktree path and the reviewed sha (HEAD of the worktree when the gates ran). Run every command with cwd at the target checkout - the MAIN checkout, on the branch the user named.
+The dispatch names the reviewed candidate and the target: the worktree path, the reviewed sha (HEAD of the worktree when the gates ran), the final branch name `<type>/<description>` (Conventional Branch, https://conventionalbranch.org/ — the type from the issue label, a kebab-case slug of the issue title), the commit description (from the issue title), the optional scope, and the issue numbers for the `Closes #<issue-id>` footer. Run every command with cwd at the MAIN checkout; the squash merge happens on `main` and the final branch is created only after it succeeds:
 
 1. Nothing staged: `git diff --cached --quiet` exits 0. Anything else, stop and report - a staged change here would be silently folded into the landing commit.
-2. Candidate unchanged: `git -C <worktree path> rev-parse HEAD` equals the reviewed sha. Anything else, stop and report - a checkpoint landed after the gates, so the new candidate goes through the affected gates again.
-3. `git merge --squash <reviewed sha>`. A nonzero exit means the target branch conflicts with the candidate: run `git reset --merge` (never `git reset --hard`; never `git merge --abort` - it fails on a squash merge), confirm with `git status --short` that only the user's pre-existing entries remain, and report the conflict. Do not resolve it yourself.
-4. Tree equality: `git diff --cached --quiet <reviewed sha>` exits 0. Anything else: `git reset --merge` and report - the index does not match what was reviewed.
-5. Commit exactly the index with the message template - hooks and signing run as usual, no `--no-verify` - then verify `git log -1 --format='%h %s'` and `git show --stat --format= HEAD`.
+2. MAIN checkout clean: `git status --porcelain` prints nothing - no staged, unstaged, or untracked entries (step 1 already covers staged). Anything else, stop and report - the Mode Gate forbids a branch switch in a dirty tree, and a dirty entry would contaminate the squash merge's index.
+3. On `main`: `git branch --show-current` prints `main`. A completed landing (step 10) leaves the MAIN checkout on `main`; anything else is typically a final branch - one a late failure (steps 8-9) left behind, or one checked out by hand - and is switched back with `git checkout main` (safe here, step 2 proved the tree clean) before continuing; a failure of that switch itself is a stop-and-report. No squash may happen before this guard passes - the merge base IS the landing base.
+4. Branch does not exist: `git rev-parse --verify <final branch>` fails. When the branch already exists, stop and ask the user - never reuse it; a reused branch would stack the landing on top of unrelated work. This check also catches the branch a previous landing left behind after a late failure (steps 8-10) - the retry is the user's call, per this rule.
+5. Candidate unchanged: `git -C <worktree path> rev-parse HEAD` equals the reviewed sha. Anything else, stop and report - a checkpoint landed after the gates, so the new candidate goes through the affected gates again.
+6. On `main`, `git merge --squash <reviewed sha>`. A nonzero exit means `main` conflicts with the candidate: run `git reset --merge` (never `git reset --hard`; never `git merge --abort` - it fails on a squash merge) - this restores a clean `main` with nothing created, the MAIN checkout stays on `main` - confirm with `git status --short` that only the user's pre-existing entries remain, and report the conflict. Do not resolve it yourself; a retry re-runs the whole procedure from step 1.
+7. Create the final branch carrying the index: `git checkout -b <final branch> main` - same commit as HEAD, so the staged squash result rides along unchanged. The MAIN checkout is now on the final branch.
+8. Tree equality: `git diff --cached --quiet <reviewed sha>` exits 0. Anything else: `git reset --merge` and report - the index does not match what was reviewed. This failure is LATE: the final branch already exists, pointing at `main`'s commit with no commit of its own - keep it (never delete it, never reuse it), report its name and the mismatch, and leave the MAIN checkout on it.
+9. Commit exactly the index with the message rule - `<type>(<scope>): <description>`, a blank line, then one `Closes #<issue-id>` line per issue - hooks and signing run as usual, no `--no-verify` - then verify `git log -1 --format='%h %s'` and `git show --stat --format= HEAD`. A hook or signing refusal here is also a LATE failure: the final branch stays as in step 8 (pointing at `main`, no own commit) - keep it, report its name and the exact hook error, leave the MAIN checkout on it.
+10. Return the MAIN checkout to `main`: `git checkout main` (the tree is clean after the commit). This is the end state of every completed landing - so the next run starts on `main` at step 3, and team-lead's canonical `git worktree add .worktrees/<name> -b wt/<name>` (no start point, so HEAD) branches the next session's worktree from `main`, never from a final branch.
+
+## Publish (push + pull request)
+
+Pushing the final branch and opening the pull request happen ONLY on the user's explicit request, under the standing push rule (Mode Gate). When the user asks, in one delegated task, the worker pushes the final branch by name from the MAIN checkout (`git push -u origin <final branch>` - works from any checkout; the `wt/<name>` branch is never pushed) and opens the pull request to `main` through the session's forge integration: PR title is the commit subject, PR body is the commit body. When the session has no forge integration, report the compare URL `<repository URL>/compare/main...<branch>` for manual creation. The MAIN checkout ends back on `main` (as the landing left it) - the push and the pull request change no checkout state, and the pull request's merge is always the user's own action in the forge, never this task's.
 
 ## Exact-candidate commit check
 
 The candidate is identified by a sha: the worktree HEAD when the requested gates ran. Every requested gate (`code-reviewer`, `qa-inspector`, `security-reviewer` - as far as each was requested) approved that sha. Before the landing commit, two checks hold:
 
-- The worktree still ends at that sha (Landing step 2). A new checkpoint after the verdicts is a new candidate and goes through the affected gates again; an incremental review of a later patch never counts as approval of it.
-- The tree being committed equals that sha's tree (Landing step 4).
+- The worktree still ends at that sha (Landing step 5). A new checkpoint after the verdicts is a new candidate and goes through the affected gates again; an incremental review of a later patch never counts as approval of it.
+- The tree being committed equals that sha's tree (Landing step 8).
 
 Either check failing means do not commit: report the difference. When the dispatch names no reviewed sha (a direct user request outside the lead-work flow), neither check applies - stage exactly what the dispatch names, and never stage unrelated or unrecognized user changes.
 

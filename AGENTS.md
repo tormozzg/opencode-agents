@@ -111,7 +111,15 @@ already sandboxes `HOME`; ad-hoc runs should pass an explicit throwaway `--confi
   lives under `.opencode/evidence/<plan-name-or-task-slug>/` (one file per run, written by `explore`,
   `architect`, `discuss`, `qa-inspector`, `security-reviewer`; the worker quotes proof inline), scratch under
   `.opencode/tmp/**`, notepads under `.opencode/notepads/` — all gitignored, always in the main checkout.
-  Worktrees live under `.worktrees/`.
+  Worktrees live under `.worktrees/`. The branch flow is two-stage: the working branch `wt/<name>` in
+  `.worktrees/<name>` holds the worker's `wip:` checkpoints and is never pushed; at landing the final branch
+  `<type>/<description>` (Conventional Branch — type from the issue label: `feat`→`feat`, `bug`→`fix`,
+  `chore`→`chore`; a kebab-case slug of the issue title, no scope and no issue number; a missing or ambiguous
+  label means one question to the user) is created from `main` and receives the single squash commit
+  `<type>(<scope>): <description>` with one `Closes #<issue-id>` line per issue (Conventional Commits). Pushing
+  the final branch and opening a pull request to `main` happen only when the user asks (PR title = commit
+  subject, PR body = commit body); with no forge integration in the session, the compare URL is reported
+  instead.
 - `source-snapshot/` is the byte-for-byte upstream reference, never edited; adaptations live in `skills/` and
   agent frontmatter, tracked in `SOURCE_MANIFEST.md` / `SOURCE_AUDIT.md`.
 - Installer changes must preserve unowned user files, support rollback, and be tested with disposable config

@@ -8,7 +8,9 @@ name: Lean pack validation
 on:
   push:
     branches:
-      - "lean-pack/**"
+      - "feat/**"
+      - "fix/**"
+      - "chore/**"
     paths:
       - "agents/**"
       - "skills/**"
